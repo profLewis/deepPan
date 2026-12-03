@@ -506,8 +506,8 @@ def fig_calflow():
 # ---------------------------------------------------------------- phase 2 wiring
 def fig_phase2():
     fig, ax = blank(11, 7.4)
-    ax.text(0.2, 7.15, "Phase 2 wiring: every pad clamped, peak-held, then into two 16:1 multiplexers", fontsize=12, fontweight="bold")
-    ax.text(0.2, 6.8, "Two CD74HC4067s on 2 ADC pins cover up to 32 pads (29 for a full tenor). The Pico scans all channels in a loop.",
+    ax.text(0.2, 7.15, "Phase 2 wiring: every pad clamped, peak-held, then into one 16:1 multiplexer per ring", fontsize=12, fontweight="bold")
+    ax.text(0.2, 6.8, "Three CD74HC4067s, one per ring, on the Pico's 3 ADC pins (29 pads). The Pico scans all channels in a loop.",
             fontsize=8.8, color=QUIET)
     # one conditioned channel, drawn in detail
     cy = 5.7
@@ -555,31 +555,26 @@ def fig_phase2():
     ax.add_patch(Rectangle((0.15, cy - 1.15), 3.65, 1.75, fc="none", ec=PURPLE, ls="--", lw=1.2))
     ax.text(3.95, cy + 0.4, "per pad: the zener clamps\nthe input to 3.3 V (and\n\u22120.7 V), so the capacitor\nstays \u2264 ~2.7 V: safe for\nthe mux and ADC. The cap\nholds the peak ~10 ms\n(1 M\u03a9 \u00d7 10 nF) for the scan.",
             fontsize=7.4, color=PURPLE, va="top")
-    # stack of channel blocks
-    labels = ["pad 1", "pad 2", "pad 3", "\u22ee", "pad 16"]
-    ys = [4.1, 3.6, 3.1, 2.65, 2.2]
-    for lab, y in zip(labels, ys):
-        if lab == "\u22ee":
-            ax.text(1.0, y, lab, ha="center", va="center", fontsize=12)
-            continue
-        box(ax, 0.3, y - 0.18, 1.4, 0.36, lab + " + peak-hold", fc="white", ec=PURPLE, fs=7.5, tc=PURPLE)
-        ax.plot([1.7, 3.0], [y, y], color=PURPLE, lw=1.2)
-    box(ax, 0.3, 1.0, 1.4, 0.36, "pads 17\u201329", fc="white", ec=PURPLE, fs=7.5, tc=PURPLE)
-    ax.plot([1.7, 3.0], [1.18, 1.18], color=PURPLE, lw=1.2)
-    # muxes
-    box(ax, 3.0, 1.95, 1.6, 2.4, "", fc=GREY, ec=INK)
-    ax.text(3.8, 3.75, "MUX A", ha="center", fontsize=9.5, fontweight="bold")
-    ax.text(3.8, 3.3, "CD74HC4067\nC0\u2013C15 \u2192 SIG", ha="center", va="center", fontsize=7.8)
-    ax.text(3.8, 2.4, "VCC 3V3\nEN \u2192 GND", ha="center", va="center", fontsize=7.3, color=QUIET)
-    box(ax, 3.0, 0.75, 1.6, 0.85, "MUX B\nCD74HC4067", fc=GREY, ec=INK, fs=8)
+    # one mux per ring
+    rings = [("outer  O0\u2013O11", "MUX A  outer", "12 of 16 ch", 3.75, "31"),
+             ("central  C0\u2013C11", "MUX B  central", "12 of 16 ch", 2.55, "32"),
+             ("inner  I0\u2013I4", "MUX C  inner", "5 of 16 ch", 1.35, "34")]
+    for lab, mlab, used, y, _ in rings:
+        for dy in (0.12, 0.0, -0.12):
+            ax.plot([1.7, 3.0], [y + dy, y + dy], color=PURPLE, lw=0.9)
+        box(ax, 0.3, y - 0.2, 1.4, 0.4, lab + " pads", fc="white", ec=PURPLE, fs=7.3, tc=PURPLE)
+        box(ax, 3.0, y - 0.45, 1.6, 0.9, "", fc=GREY, ec=INK)
+        ax.text(3.8, y + 0.2, mlab, ha="center", fontsize=8.3, fontweight="bold")
+        ax.text(3.8, y - 0.2, "CD74HC4067\n" + used, ha="center", va="center", fontsize=6.6, color=QUIET)
+    ax.text(0.3, 0.72, "each mux: VCC 3V3, EN \u2192 GND, 100 nF decoupling;\none printed box per mux, stacked at the pan centre", fontsize=7, color=QUIET, va="center")
     # pico
     px, py = 6.4, 0.5
     ax.add_patch(FancyBboxPatch((px, py), 2.1, 5.0, boxstyle="round,pad=0,rounding_size=0.1", fc="#276749", ec=INK, lw=1.5))
     ax.text(px + 1.05, py + 4.6, "Raspberry Pi\nPico 2", ha="center", va="center", color="white", fontsize=10, fontweight="bold")
     ax.add_patch(Rectangle((px + 0.7, py + 4.95), 0.7, 0.35, fc="#bbb", ec=INK))
     ax.text(px + 1.5, py + 5.45, "USB to laptop", fontsize=8.5)
-    pins = [("31  GP26 / ADC0", GREEN, 3.4), ("32  GP27 / ADC1", GREEN, 2.95),
-            ("14  GP10  S0", BLUE, 2.15), ("15  GP11  S1", BLUE, 1.8), ("16  GP12  S2", BLUE, 1.45), ("17  GP13  S3", BLUE, 1.1)]
+    pins = [("31  GP26 / ADC0", GREEN, 3.25), ("32  GP27 / ADC1", GREEN, 2.9), ("34  GP28 / ADC2", GREEN, 2.55),
+            ("14  GP10  S0", BLUE, 1.75), ("15  GP11  S1", BLUE, 1.45), ("16  GP12  S2", BLUE, 1.15), ("17  GP13  S3", BLUE, 0.85)]
     pin_y = {}
     for name, c, y in pins:
         ax.add_patch(Circle((px + 0.15, py + y), 0.09, fc="#e6c35c", ec=INK, lw=0.6))
@@ -587,27 +582,27 @@ def fig_phase2():
         pin_y[name.split()[0]] = py + y
     ax.text(px + 1.05, py + 0.3, "pin numbers as printed;\npositions schematic", ha="center", fontsize=7, color="#c6f6d5")
     # SIG lines
-    ax.plot([4.6, 5.3, 5.3, px + 0.06], [3.75, 3.75, pin_y["31"], pin_y["31"]], color=GREEN, lw=1.6)
-    ax.text(4.65, 3.83, "SIG A", fontsize=7.5, color=GREEN)
-    ax.plot([4.6, 5.55, 5.55, px + 0.06], [1.35, 1.35, pin_y["32"], pin_y["32"]], color=GREEN, lw=1.6)
-    ax.text(4.65, 1.5, "SIG B", fontsize=7.5, color=GREEN)
+    for k, (lab, mlab, used, y, pin) in enumerate(rings):
+        xx = 5.0 + k * 0.3
+        ax.plot([4.6, xx, xx, px + 0.06], [y + 0.3, y + 0.3, pin_y[pin], pin_y[pin]], color=GREEN, lw=1.6)
+        ax.text(4.8, y + 0.36, "SIG " + "ABC"[k], fontsize=7, color=GREEN)
     # select bus
     for k, pin in enumerate(["14", "15", "16", "17"]):
         y = pin_y[pin]
-        x = 5.8 + k * 0.12
-        ax.plot([px + 0.06, x, x], [y, y, 0.35], color=BLUE, lw=1)
-    ax.plot([3.8, 6.2], [0.35, 0.35], color=BLUE, lw=2.5)
-    ax.plot([3.8, 3.8], [0.35, 0.75], color=BLUE, lw=2.5)
-    ax.plot([4.3, 4.3], [0.35, 0.2], color=BLUE, lw=0)
-    ax.plot([4.75, 4.75, 4.6], [0.35, 2.2, 2.2], color=BLUE, lw=2.5)
-    ax.text(5.0, 0.1, "S0\u2013S3 shared by both muxes", fontsize=7.6, color=BLUE, ha="center")
+        x = 5.85 + k * 0.12
+        ax.plot([px + 0.06, x, x], [y, y, 0.3], color=BLUE, lw=1)
+    ax.plot([4.75, 6.25], [0.3, 0.3], color=BLUE, lw=2.5)
+    ax.plot([4.75, 4.75], [0.3, 3.5], color=BLUE, lw=2.5)
+    for y in (3.5, 2.3, 1.1):
+        ax.plot([4.6, 4.75], [y - 0.2, y - 0.2], color=BLUE, lw=2.5)
+    ax.text(5.2, 0.08, "S0\u2013S3 shared by all three muxes", fontsize=7.6, color=BLUE, ha="center")
     # right
     box(ax, 9.0, 4.3, 1.9, 1.0, "laptop host\nmatches hits by time", fc="white", ec=BLUE, fs=8.5, tc=BLUE)
     box(ax, 9.0, 2.3, 1.9, 1.0, "active sticks\n(BLE)", fc="white", ec=ORANGE, fs=8.5, tc=ORANGE)
     arrow(ax, px + 1.4, py + 5.2, 9.0, 5.0, color=BLUE, rad=-0.2)
     arrow(ax, 9.95, 3.3, 9.95, 4.3, color=ORANGE, ls="--")
     ax.text(10.05, 3.7, "BLE", fontsize=8, color=ORANGE)
-    ax.text(9.0, 1.95, "Per pad: 1N4728 zener\n(have), 1 k\u03a9, 1N4148\ndiode, 10 nF, 1 M\u03a9.\nTo buy: 2 \u00d7 CD74HC4067\nbreakouts + the R, C, D.\nTune values on real pads.",
+    ax.text(9.0, 1.95, "Per pad: 1N4728 zener\n(have), 1 k\u03a9, 1N4148\ndiode, 10 nF, 1 M\u03a9.\nTo buy: 3 \u00d7 CD74HC4067\nbreakouts + the R, C, D.\nTune values on real pads.",
             fontsize=7.8, color=QUIET, va="top")
     save(fig, "12_phase2_wiring")
 

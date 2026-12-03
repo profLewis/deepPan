@@ -14,6 +14,8 @@ Phase 1 builds one self-contained active stick: a Seeed XIAO nRF52840 Sense with
 2. **Phase 2, sticks plus a sensed mock-up.** Glue piezo hit sensors under the cardboard mock-up and learn a model that combines the two signals: the piezos give the struck zone and precise timing, and the stick gives which stick, the velocity and its own location estimate. The piezo labels also supply free ground truth for retraining the stick's location model.
 3. **Phase 3, the instrument.** The deepPan 3D-printed tenor pan, with a hit sensor in each of its 29 note pads (the "pixels"), played with the active sticks and using the fusion model from phase 2. The printed pads already include sensor mounts: a 16 mm bore for a 14 mm sensor in each central and inner pad, and a 23.5 mm mounting cylinder under each outer pad.
 
+**Prior art.** Commercial stick sensors already turn ordinary drumsticks into BLE MIDI controllers that play on any surface: Freedrum [R22] (gyro tracking on a Nordic nRF52) and Senstroke [R23] (aligned to each virtual drum at setup). A student project [R26] used a 9-axis IMU on 3D-printed sticks. deepPan differs in aiming at a real instrument's 29 pads, in estimating where on a pad the stick lands, and in fusing the stick with sensors in the drum. References are listed in [REFERENCES.md](../REFERENCES.md).
+
 Phase 1 is designed to work alone: everything it needs to know about the drum comes from the calibration step, so it does not depend on phase 2 hardware.
 
 **Quick start (milestone M1).** In the Arduino IDE, add the board URL `https://files.seeedstudio.com/arduino/package_seeeduino_boards_index.json`, install **Seeed nRF52 Boards** (not the mbed one), select **Seeed XIAO nRF52840 Sense** and upload `firmware/m1_imu_stream/m1_imu_stream.ino`. A blinking green LED means it's streaming. Then run `pip install pyserial numpy matplotlib` and `python host/m1_log.py`, and tap the board a few times during the 60 s run. The script prints an M1 pass or fail.
@@ -62,7 +64,7 @@ The firmware is one fixed-rate loop. On each IMU sample it updates orientation; 
 
 1. **Sample.** Read the LSM6DS3TR-C through its FIFO at 833 Hz, or 1.66 kHz if impacts prove too short. Set accelerometer ±16 g and gyro ±2000 dps. Timestamp each sample from the nRF52 clock.
 2. **Condition.** Subtract the gyro bias measured at rest on power-up. Keep a 200 ms ring buffer of raw samples for the hit windows.
-3. **Orientation.** Run a 6-axis Mahony or Madgwick filter that outputs a quaternion. During motion it trusts the gyro; it corrects pitch and roll from gravity only while the stick is quiet.
+3. **Orientation.** Run a 6-axis Mahony [R17] or Madgwick [R16] filter that outputs a quaternion. During motion it trusts the gyro; it corrects pitch and roll from gravity only while the stick is quiet.
 4. **Hit detector.** A small state machine: idle, downstroke, impact, rebound. Its inputs are gyro rate and high-passed accelerometer magnitude.
 5. **On a hit.** Freeze the orientation at impact, compute velocity, extract the location features, run the note classifier, and emit the event.
 6. **Output.** BLE MIDI note-on and note-off. In logging mode, also send each hit window and its features over BLE UART, or over USB serial when it's plugged in.
@@ -97,7 +99,7 @@ Thresholds are per stick and per player, so store them in flash and set them in 
 Pitch and roll are observable from gravity, but yaw (the stick's heading around the drum) is not. Without a magnetometer, yaw drifts from the first second, so the design has to put up with drift rather than try to eliminate it.
 
 - **Don't track position by double integration.** Position from integrated acceleration drifts by centimetres within a fraction of a second, so it is no use for locating notes. Use orientation at impact instead.
-- **Treat yaw offset as a state to estimate.** Model the heading at impact as the true heading plus a slowly varying offset. Each confident note classification gives a measurement of that offset, so update it with a scalar Kalman filter (random-walk process noise). Playing keeps the stick calibrated.
+- **Treat yaw offset as a state to estimate.** Model the heading at impact as the true heading plus a slowly varying offset. Each confident note classification gives a measurement of that offset, so update it with a scalar Kalman filter [R18] (random-walk process noise). Playing keeps the stick calibrated.
 - **Re-anchor explicitly as well.** A double tap on a designated home note, or a held still pose at the start, resets the yaw offset directly.
 - **Measure the drift first.** Before designing the filter, log yaw while the stick is at rest and while it's waved around for 5 minutes. That gives the process noise and shows how often an anchor is needed.
 
@@ -148,7 +150,7 @@ Run the classifier on the host for the first sessions, where it's easy to iterat
 Ideally each hit also gives a position within the pad, for example centre versus edge, to drive different effects. Treat it as regression onto the drum surface rather than more classes:
 
 1. **Targets.** Stick small dots on each pad: one at the centre and about 8 near the rim. Measure their (u, v) positions in cm from the drum centre. The note-level calibration then becomes "hit the dot", so every calibration hit carries a known position, not just a note label.
-2. **Model.** A Gaussian process regression from the impact features (pitch, yaw relative to the anchor, roll, stroke direction) to (u, v). It interpolates smoothly between the dots and returns a predictive covariance for every hit, so you know when a position can be trusted.
+2. **Model.** A Gaussian process regression [R19] from the impact features (pitch, yaw relative to the anchor, roll, stroke direction) to (u, v). It interpolates smoothly between the dots and returns a predictive covariance for every hit, so you know when a position can be trusted.
 3. **Note from position.** The note is the pad that contains the predicted point. Its probability is the predictive Gaussian's mass inside each pad's outline, which replaces the per-note Gaussians once there are enough dots.
 4. **Effects.** Normalised radius within the pad, r/R from 0 at the centre to 1 at the rim, plus angle, become effect parameters: a MIDI CC (such as CC74 for brightness), per-note pressure, or switching between centre and edge samples. Apply an effect only when the predictive uncertainty is small compared with the pad. Otherwise play the note's default.
 
@@ -162,7 +164,7 @@ Ideally each hit also gives a position within the pad, for example centre versus
 
 ## Output and host tools
 
-The stick shows up as a standard BLE MIDI device, so any DAW or soft synth can play it without custom drivers. A small Python host does everything else.
+The stick shows up as a standard BLE MIDI device [R20], so any DAW or soft synth can play it without custom drivers. A small Python host does everything else.
 
 - **Play path.** BLE MIDI note-on with the classified note and velocity, then note-off after a fixed gate time. Map notes to a steel pan sample instrument in the DAW. For two sticks, give each its own MIDI channel.
 - **Host tool** (Python with `bleak`): pairs over BLE UART, switches modes, runs the guided calibration, saves every hit (label, features, raw window) as Parquet or CSV, fits and evaluates the model, and writes the parameters back to the stick.
@@ -188,7 +190,7 @@ Each milestone ends in a test with a pass mark. The targets are starting points,
 
 ## Looking ahead, risks and open questions
 
-**Phase 2 ([stage2_mockup](../stage2_mockup/)): piezos under the cardboard mock-up, through multiplexers.** Glue a piezo under each pad and read them all with a Raspberry Pi Pico 2 through analog multiplexers. Two 16:1 CD74HC4067 muxes on ADC0 and ADC1 cover up to 32 pads (a full tenor is 29), and they share the 4 select lines S0–S3. Piezo pulses last only milliseconds, so give each pad a 3.3 V zener clamp (1N4728, protecting the mux and ADC from piezo spikes of tens of volts) followed by a simple peak-hold (series resistor, diode, 10 nF capacitor, 1 MΩ bleed). Each channel then holds its peak for about 10 ms, and the scan reads strike strength without missing hits. The RP2350's ADC is fast enough to sweep 32 channels many times within that hold time. You already have 9 enclosed piezos and 2 Pico 2 boards; the 6 eBay shock modules are a fallback for timing-only pads.
+**Phase 2 ([stage2_mockup](../stage2_mockup/)): piezos under the cardboard mock-up, through multiplexers.** Glue a piezo under each pad and read them all with a Raspberry Pi Pico 2 through analog multiplexers. Three 16:1 CD74HC4067 muxes, one per ring (outer, central, inner), use the Pico's three ADC inputs (ADC0–ADC2) and share the 4 select lines S0–S3. Piezo pulses last only milliseconds, so give each pad a 3.3 V zener clamp (1N4728, protecting the mux and ADC from piezo spikes of tens of volts) followed by a simple peak-hold (series resistor, diode, 10 nF capacitor, 1 MΩ bleed). Piezo triggers read through a multiplexer are well-trodden ground in DIY e-drums (HelloDrum [R24], Edrumulus [R25]). Each channel then holds its peak for about 10 ms, and the scan reads strike strength without missing hits. The RP2350's ADC is fast enough to sweep all 29 channels many times within that hold time. You already have 9 bare piezo discs (two sizes) and 2 Pico 2 boards; the 6 eBay shock modules are a fallback for timing-only pads.
 
 
 ![Phase 2 multiplexer wiring](docs/figs/12_phase2_wiring.png)
@@ -212,7 +214,7 @@ The constraint that makes this work is geometric. At impact, the stick tip has t
 
     tip = pivot + R(q) · (L, 0, 0)
 
-where R(q) is the stick's orientation at impact, L the pivot-to-tip length, and the pivot the effective wrist point. Each confident hit says that the tip lies on a known patch of that surface. Update the calibration state (yaw offset, pivot position, L, and the IMU's mounting angles on the stick) with an extended Kalman filter or a sliding-window least-squares fit. This is a data assimilation loop: the surface model is the prior, confident hits are the observations, and the calibration keeps tracking the player's posture as it drifts during a session. Low-confidence hits update nothing, so crosstalk can't pull the calibration off.
+where R(q) is the stick's orientation at impact, L the pivot-to-tip length, and the pivot the effective wrist point. Each confident hit says that the tip lies on a known patch of that surface. Update the calibration state (yaw offset, pivot position, L, and the IMU's mounting angles on the stick) with an extended Kalman filter or a sliding-window least-squares fit. This is a data assimilation loop [R3]: the surface model is the prior, confident hits are the observations, and the calibration keeps tracking the player's posture as it drifts during a session. Low-confidence hits update nothing, so crosstalk can't pull the calibration off.
 
 ![Self-calibration loop](docs/figs/15_self_calibration.png)
 
@@ -240,7 +242,7 @@ where R(q) is the stick's orientation at impact, L the pivot-to-tip length, and 
 | `tools/make_figs.py` | Regenerates every diagram in `docs/figs/` |
 | `results/` | Logged sessions, simulations and results as they come in |
 
-**Sources**
+**References** (full list, and how each was used: [REFERENCES.md](../REFERENCES.md))
 
 - [Seeed XIAO nRF52840 series wiki](https://wiki.seeedstudio.com/XIAO_BLE/)
 - [Zephyr: XIAO BLE (Sense) board docs](https://docs.zephyrproject.org/latest/boards/seeed/xiao_ble/doc/index.html)

@@ -13,7 +13,7 @@ An electronic tenor steel pan, built in three prototype stages. This file hands 
 | Folder | What |
 | --- | --- |
 | `stage1_sticks/` | Active IMU sticks. `README.md` is the full plan (16 diagrams, PDF at `docs/plan.pdf`). Firmware, host tools, results. |
-| `stage2_mockup/` | Cardboard mock-up with piezo hit sensors through 2 × CD74HC4067 muxes into a Pico 2. Build sheet only so far. |
+| `stage2_mockup/` | Cardboard mock-up with piezo hit sensors through 3 × CD74HC4067 muxes (one per ring) into a Pico 2. Build sheet and printable parts (`hardware/print/`). |
 | `stage3_printed_pan/` | The original printable-pan pipeline, moved unchanged. **Run its scripts from that folder** (paths are relative to it). |
 | `sound/` | Synthesis and sample tools shared by all stages. Run `python sound/generate_sounds.py` from the repo root so `sounds/` lands where the web player expects it. |
 
@@ -27,9 +27,9 @@ An electronic tenor steel pan, built in three prototype stages. This file hands 
 
 ## Status (3 Dec 2026)
 
-- Hardware in hand: 1 XIAO nRF52840 Sense, 2 × E-flite 150 mAh 1S LiPo (PH 1.25 plug, 3C maximum charge), PP458 sticks, polyimide tape, SPDT slide switches, Wilson overgrip. A 3-pack of XIAO Sense boards is due on 13 Dec. Also in hand: 2 × Pico 2, a DFPlayer Mini, 9 enclosed piezos and 6 eBay piezo shock modules.
+- Hardware in hand: 1 XIAO nRF52840 Sense, 2 × E-flite 150 mAh 1S LiPo (PH 1.25 plug, 3C maximum charge), PP458 sticks, polyimide tape, SPDT slide switches, Wilson overgrip. A 3-pack of XIAO Sense boards is due on 13 Dec. Also in hand: 2 × Pico 2, a DFPlayer Mini, 9 bare piezo discs in two sizes (6 large, 3 small; exact diameters still to measure) and 6 eBay piezo shock modules.
 - Stage 2 input protection: a 1N4728 (3.3 V) zener per pad, from the input node (after the 1 kΩ, **before** the rectifier diode) to GND. The owner has a 1N4728–1N4737 kit. Don't move the zener onto the hold capacitor: its leakage would drain it.
-- To buy for stage 2: 2 × CD74HC4067 breakouts, and per pad 1 kΩ, 1 MΩ, 10 nF and a small signal diode (peak-hold); 20 more piezos for all 29 pads.
+- To buy for stage 2: 3 × CD74HC4067 breakouts, and per pad 1 kΩ, 1 MΩ, 10 nF and a small signal diode (peak-hold); 20 more piezos for all 29 pads.
 - Branch `active-sticks` holds the reorganisation and all stage 1 and 2 material. It is not yet merged to `main`.
 - The owner will solder the LiPo to the XIAO's underside BAT+/BAT− pads, with the switch in the + lead.
 
@@ -39,7 +39,14 @@ An electronic tenor steel pan, built in three prototype stages. This file hands 
 - **Battery connection decided:** keep the battery's 1.25 mm Ultra Micro plug. Solder a mating 1.25 mm 2-pin pigtail (from a male + female pairs pack ordered on Amazon) to the XIAO's BAT+/BAT− pads, with the slide switch in the + lead. Check mating fit and polarity with a meter first; tape or glue the plugged joint against impact. Fallback: cut the plug and solder direct.
 - **Also ordered or being ordered:** heatshrink assortment, Araldite Rapid (epoxy the board over a layer of polyimide tape so it can be cut free later), a no-clean flux pen, hardwood dowel for practice sticks, possibly a second PP458 pair.
 - **Stage 2 per-pad circuit (drawn in `12_phase2_wiring.png`, orientation in `17_diode_orientation.png`):** piezo red → 1 kΩ → node A; 1N4728 zener node A → GND (band to node A); 1N4148 node A → node B (band to node B); 10 nF and 1 MΩ node B → GND; node B → mux Cn; piezo black → GND. Piezo mounts brass side to the cardboard. Parts per pad: 1 kΩ, 1 MΩ, 10 nF (code 103), 1N4148, 1N4728; plus 100 nF decoupling per mux.
-- **Open question:** how to build 29 copies of that circuit. Suggested: all channels on one stripboard next to the mux (twisted-pair leads from each piezo), in a 3D-printed tray; a small custom PCB later.
+- **Per-pad module designed:** `stage2_mockup/hardware/` has `piezo_module.scad` (42 × 24 × 6.8 mm printed box; parts in cradles; M2 holes on the 16 mm grid of deepPan's pad mount bosses; dovetails; lid labelled with the pad name), `layout.py` (box placement and wire lengths) and `tessellate.py` (owner's idea: tiles shaped as Voronoi cells of the pad centres so they tessellate the pan underside; 25/29 fit the circuit beside the piezo, I0, I1, I3 and I4 need it under the piezo). **Next:** generate printable tiles from `tiles.json`, and decide between boxes and tiles.
+
+## Progress, late 3 Dec 2026
+
+- **3 muxes, one per ring:** outer O0–O11 → GP26/ADC0, central C0–C11 → GP27/ADC1, inner I0–I4 → GP28/ADC2; S0–S3 shared on GP10–GP13. Figure 12 redrawn. The mux boxes (`stage2_mockup/hardware/mux_box.scad`) stack with the Pico in a hub at the pan centre, under the tile layer, on 4 × M3.
+- **Bare-disc mount:** `piezo_mount.scad` (clamp ring 2.6 mm + 1 mm top plate, 3 × M2 through the cardboard). Disc sizes are placeholders (27/20 and 14/10 mm): the owner prints `piezo_gauge.stl` to measure, then edits the top of the file.
+- **Printing:** `stage2_mockup/hardware/make_print.sh` builds all STLs into `print/`; P1S 0.4 mm PLA settings in the hardware README and `print/deepPan_P1S_PLA_0.4.json` (Bambu Studio preset, inherits "0.16mm Optimal @BBL X1C"; unverified import).
+- Tessellation (groove cells): 22 tiles have the cavity beside the piezo, 7 (C5, C10, I0–I4) under it.
 
 ## Next steps
 
@@ -47,6 +54,10 @@ An electronic tenor steel pan, built in three prototype stages. This file hands 
 2. Add M3b to the plan: a sketch that records a short microphone window plus IMU data around each hit, and an analysis script.
 3. M2: build stick 1 (wiring diagram `stage1_sticks/docs/figs/04_power_wiring.png`).
 4. M3: hit detection, M4: velocity, M5: drift, M6: 6-zone location, M6b: strike position. See the milestone table in `stage1_sticks/README.md`.
+
+## References
+
+`REFERENCES.md` at the repo root lists every source and related project, with how each was used (consulted vs background). Cite new sources there, and use the [R#] labels in plans.
 
 ## Regenerating docs
 

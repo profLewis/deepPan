@@ -1,0 +1,20 @@
+{
+    "from": "User",
+    "inherits": "0.16mm Optimal @BBL X1C",
+    "name": "deepPan stage2 PLA 0.16 stiff @P1S 0.4",
+    "print_settings_id": "deepPan stage2 PLA 0.16 stiff @P1S 0.4",
+    "layer_height": "0.16",
+    "initial_layer_print_height": "0.2",
+    "wall_loops": "4",
+    "top_shell_layers": "6",
+    "bottom_shell_layers": "5",
+    "sparse_infill_density": "40%",
+    "sparse_infill_pattern": "gyroid",
+    "enable_support": "0",
+    "brim_type": "no_brim",
+    "seam_position": "back",
+    "elefant_foot_compensation": "0.15",
+    "xy_hole_compensation": "0.1",
+    "detect_thin_wall": "1",
+    "ironing_type": "no ironing"
+}
