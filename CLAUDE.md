@@ -29,8 +29,8 @@ An electronic tenor steel pan, built in three prototype stages. This file hands 
 
 - Hardware in hand: 1 XIAO nRF52840 Sense, 2 × E-flite 150 mAh 1S LiPo (PH 1.25 plug, 3C maximum charge), PP458 sticks, polyimide tape, SPDT slide switches, Wilson overgrip. A 3-pack of XIAO Sense boards is due on 13 Dec. Also in hand: 2 × Pico 2, a DFPlayer Mini, 9 bare piezo discs in two sizes (6 large, 3 small; exact diameters still to measure) and 6 eBay piezo shock modules.
 - Stage 2 input protection: a 1N4728 (3.3 V) zener per pad, from the input node (after the 1 kΩ, **before** the rectifier diode) to GND. The owner has a 1N4728–1N4737 kit. Don't move the zener onto the hold capacitor: its leakage would drain it.
-- To buy for stage 2: 3 × CD74HC4067 breakouts, and per pad 1 kΩ, 1 MΩ, 10 nF and a small signal diode (peak-hold); 20 more piezos for all 29 pads.
-- Branch `active-sticks` holds the reorganisation and all stage 1 and 2 material. It is not yet merged to `main`.
+- To buy for stage 2: per pad 1 kΩ, 1 MΩ, 10 nF and a small signal diode (peak-hold); 20 more piezos for all 29 pads.
+- Branch `active-sticks` (the reorganisation and all stage 1 and 2 material) was merged into `main` on 3 Dec 2026.
 - The owner will solder the LiPo to the XIAO's underside BAT+/BAT− pads, with the switch in the + lead.
 
 ## Progress later on 3 Dec 2026
@@ -46,6 +46,7 @@ An electronic tenor steel pan, built in three prototype stages. This file hands 
 - **3 muxes, one per ring:** outer O0–O11 → GP26/ADC0, central C0–C11 → GP27/ADC1, inner I0–I4 → GP28/ADC2; S0–S3 shared on GP10–GP13. Figure 12 redrawn. The mux boxes (`stage2_mockup/hardware/mux_box.scad`) stack with the Pico in a hub at the pan centre, under the tile layer, on 4 × M3.
 - **Bare-disc mount:** `piezo_mount.scad` (clamp ring 2.6 mm + 1 mm top plate, 3 × M2 through the cardboard). Disc sizes are placeholders (27/20 and 14/10 mm): the owner prints `piezo_gauge.stl` to measure, then edits the top of the file.
 - **Printing:** `stage2_mockup/hardware/make_print.sh` builds all STLs into `print/`; P1S 0.4 mm PLA settings in the hardware README and `print/deepPan_P1S_PLA_0.4.json` (Bambu Studio preset, inherits "0.16mm Optimal @BBL X1C"; unverified import).
+- **Mux breakouts in hand:** the common 16-channel panel boards (TS-YM-305): C0–C15 on one long edge, GND VCC EN S0–S3 SIG on the other opposite C4–C11, 2 × 3 mm holes on the control side; ~41 × 18.5 mm from a photo (calipers to confirm). `mux_box.scad` is built around this layout.
 - Tessellation (groove cells): 22 tiles have the cavity beside the piezo, 7 (C5, C10, I0–I4) under it.
 
 ## Next steps

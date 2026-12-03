@@ -1,56 +1,77 @@
 // deepPan stage 2: box for one CD74HC4067 16-channel mux breakout, one box per ring.
 //
-//   ring "OUTER"   pads O0-O11  -> mux channels C0-C11 -> Pico GP26 / ADC0
-//   ring "CENTRAL" pads C0-C11  -> mux channels C0-C11 -> Pico GP27 / ADC1
-//   ring "INNER"   pads I0-I4   -> mux channels C0-C4  -> Pico GP28 / ADC2
+//   ring "OUTER"   pads O0-O11  -> C0-C11 -> Pico GP26 / ADC0 (pin 31)
+//   ring "CENTRAL" pads C0-C11  -> C0-C11 -> Pico GP27 / ADC1 (pin 32)
+//   ring "INNER"   pads I0-I4   -> C0-C4  -> Pico GP28 / ADC2 (pin 34)
 //
-// The three boxes stack into a hub under the centre of the pan (below the tile layer),
-// with the Pico on top: 4 x M3 holes on a common 46 x 34 mm grid run through every box.
+// Fits the common blue/black "16-Channel Analog Multiplexer" breakout (sold in panels,
+// e.g. TS-YM-305): C0-C15 in one row along one long edge; GND VCC EN S0 S1 S2 S3 SIG along
+// the other edge, opposite C4-C11; two ~3 mm mounting holes at the ends of the control side.
+// Dimensions below are read from a photo: CHECK WITH CALIPERS and edit the board block.
 //
-//  * Input side (long side): 16 numbered wire holes, one per channel, for the SIG wire
-//    from each pad's tile, plus 2 larger holes for the bundled GND wires.
-//  * Inside: the breakout sits on 4 posts; a groove along the input side holds a bare
-//    GND bus wire that all pad grounds solder to.
-//  * Output end: a slot for a 7-wire lead to the Pico/next box:
-//    SIG, S0, S1, S2, S3, 3V3, GND  (EN is tied to GND inside the box).
-//  * Lid: ring name and the pad-to-channel map embossed.
+//  * Input wall (C side): 16 numbered holes, each opposite its C pin, for the SIG wire from
+//    each pad's module, plus 2 larger holes at the ends for the bundled pad grounds.
+//  * Output wall (control side): one slot opposite the 8 control pins for the 7-wire lead
+//    to the Pico: SIG, S0, S1, S2, S3, 3V3(VCC), GND. Jumper EN to GND on the board.
+//  * The board sits on 2 posts at its mounting holes (M2.5 or M2 self-tapper, or a 2.5 mm pin)
+//    and 2 plain rests under the C edge. Wires solder straight into the holes (no headers):
+//    insert from the top, solder underneath before fitting; the 3 mm posts clear the tails.
+//  * 4 x M3 holes on a common grid through every box: the 3 boxes stack with the Pico
+//    in a hub at the centre of the pan, under the sensor layer.
 //
-// The breakout size varies by maker: measure yours and set board_l / board_w.
 // Render:  openscad -o mux_box_base.stl -D 'part="base"' mux_box.scad
-//          openscad -o mux_box_lid_OUTER.stl -D 'part="lid"' -D 'ring="OUTER"' mux_box.scad
+//          openscad -o mux_box_lid_OUTER.stl -D 'part="lid_print"' -D 'ring="OUTER"' mux_box.scad
 
-part = "assembly";      // "base", "lid", "assembly", "exploded"
+part = "assembly";      // "base", "lid", "lid_print", "assembly", "exploded"
 ring = "OUTER";         // "OUTER", "CENTRAL", "INNER"
 show_board = true;
 
 $fn = 32;
 
-board_l = 41;   board_w = 18.5;  board_t = 1.6;   // CD74HC4067 breakout (measure yours)
-wall = 2.0;     floor_t = 1.4;   lid_t = 1.4;
-post_h = 3.0;                                     // board sits on posts: room for solder tails
-cav_h = 9.0;                                      // posts + board + wire bends
-in_margin = 9;                                    // space between input wall and board for wires
-out_margin = 7;                                   // space at the output end for the 7-wire lead
-cav_l = board_l + out_margin + 4;
-cav_w = board_w + in_margin + 4;
-L = cav_l + 2 * wall + 10;                        // +10: stack-hole ears
+// ---------------- the breakout (measure yours) ----------------
+board_l = 41.0;         // along the C0-C15 row
+board_w = 18.5;
+board_t = 1.6;
+pitch   = 2.54;
+c0_x    = 1.4;          // C0 pin centre from the C0 end of the board
+c_row_y = 1.6;          // C row from the C edge
+ctl_row_y = c_row_y + 15.24;    // control row (0.6 in from the C row)
+ctl_first = 4;          // GND sits opposite C4; SIG opposite C11
+mh_d    = 3.0;          // mounting hole diameter
+mh      = [[2.4, 15.5], [37.8, 15.5]];   // mounting holes [x from C0 end, y from C edge]
+// ---------------------------------------------------------------
+
+wall = 2.0;   floor_t = 1.4;   lid_t = 1.4;
+post_h = 3.0;
+cav_h = 8.0;
+gap_in = 7;              // C edge to input wall: room for the wires to bend into the holes
+gap_out = 6;             // control edge to output wall
+gap_end = 2;
+cav_l = board_l + 2 * gap_end;
+cav_w = board_w + gap_in + gap_out;
+ear = 6;                 // stack-hole ears at each end
+L = cav_l + 2 * wall + 2 * ear;
 W = cav_w + 2 * wall;
 H = floor_t + cav_h;
-hole_d = 3.3;                                     // M3 stack bolts
-grid_x = L - 6;  grid_y = W - 6;                  // hole grid (shared by all hub boxes)
-cx0 = wall + 5;                                   // cavity start (after the ear)
-cy0 = -cav_w / 2;
-bx0 = cx0 + 2;                                    // board position
-by0 = cy0 + in_margin + 2;
+hole_d = 3.3;
+cx0 = ear + wall;                   // cavity start x
+cy0 = -W / 2 + wall;                // cavity start y (input side)
+bx0 = cx0 + gap_end;                // board origin: C0 end, C edge
+by0 = cy0 + gap_in;
+pin_y = H - 3.5;                    // height of the wire holes in the walls
+
+function cx(i) = bx0 + c0_x + i * pitch;          // x of pin Ci
+
 labels = ring == "OUTER" ? ["O0","O1","O2","O3","O4","O5","O6","O7","O8","O9","O10","O11"] :
          ring == "CENTRAL" ? ["C0","C1","C2","C3","C4","C5","C6","C7","C8","C9","C10","C11"] :
          ["I0","I1","I2","I3","I4"];
+adc = ring == "OUTER" ? "ADC0 GP26" : ring == "CENTRAL" ? "ADC1 GP27" : "ADC2 GP28";
 
 module rbox(l, w, h, r = 3) {
     hull() for (x = [r, l - r], y = [-w / 2 + r, w / 2 - r]) translate([x, y, 0]) cylinder(r = r, h = h);
 }
 module stack_holes(h) {
-    for (x = [3, 3 + grid_x], y = [-grid_y / 2, grid_y / 2]) translate([x, y, -1]) cylinder(d = hole_d, h = h + 2);
+    for (x = [ear / 2 + 0.5, L - ear / 2 - 0.5], y = [-W / 2 + 4, W / 2 - 4]) translate([x, y, -1]) cylinder(d = hole_d, h = h + 2);
 }
 
 module base() {
@@ -58,29 +79,24 @@ module base() {
         rbox(L, W, H);
         translate([cx0, cy0, floor_t]) cube([cav_l, cav_w, cav_h + 1]);
         stack_holes(H);
-        // 16 channel holes along the input wall (y = -W/2), spaced along the board
-        for (i = [0 : 15]) translate([bx0 + 1.5 + i * (board_l - 3) / 15, -W / 2 - 1, floor_t + 4])
-            rotate([-90, 0, 0]) cylinder(d = 1.7, h = wall + 2);
-        // 2 GND bundle holes at the ends of the input wall
-        for (x = [cx0 + 1.5, cx0 + cav_l - 1.5]) translate([x, -W / 2 - 1, floor_t + 4])
-            rotate([-90, 0, 0]) cylinder(d = 3.2, h = wall + 2);
-        // output slot for the 7-wire lead (end wall at the far x end)
-        translate([cx0 + cav_l - 1, -5, floor_t + 2.5]) cube([wall + 2, 10, 3]);
-        // channel numbers moulded on the outside of the input wall
-        for (i = [0 : 15]) translate([bx0 + 1.5 + i * (board_l - 3) / 15, -W / 2 + 0.4, floor_t + 6.6])
-            rotate([90, 0, 0]) linear_extrude(0.6) text(str(i), size = 1.5, halign = "center");
+        // input wall: one hole per channel, opposite its pin
+        for (i = [0 : 15]) translate([cx(i), -W / 2 - 1, pin_y]) rotate([-90, 0, 0]) cylinder(d = 1.6, h = wall + 2, $fn = 16);
+        // ground bundle holes at the ends of the input wall
+        for (x = [cx0 + 0.3, cx0 + cav_l - 0.3]) translate([x, -W / 2 - 1, pin_y - 0.5]) rotate([-90, 0, 0]) cylinder(d = 3.2, h = wall + 2);
+        // channel numbers on the outside of the input wall
+        for (i = [0 : 15]) translate([cx(i), -W / 2 + 0.4, pin_y + 1.3]) rotate([90, 0, 0])
+            linear_extrude(0.6) text(str(i), size = 1.4, halign = "center");
+        // output slot opposite the 8 control pins (GND .. SIG)
+        translate([cx(ctl_first) - 1.5, W / 2 - wall - 1, pin_y - 1.5]) cube([7 * pitch + 3, wall + 2, 3]);
+        translate([(cx(ctl_first) + cx(ctl_first + 7)) / 2, W / 2 - 0.4, pin_y + 1.8]) rotate([90, 0, 180])
+            linear_extrude(0.6) text("GND 3V3 EN S0 S1 S2 S3 SIG", size = 1.2, halign = "center");
     }
-    // board posts
-    for (x = [bx0 + 2, bx0 + board_l - 2], y = [by0 + 2, by0 + board_w - 2])
-        translate([x, y, floor_t]) difference() {
-            cylinder(d = 4, h = post_h);
-            cylinder(d = 1.8, h = post_h + 1);       // M2 self-tap or a dab of glue
-        }
-    // GND bus groove: a raised rail with a channel, between the input wall and the board
-    translate([cx0 + 1, cy0 + 3, floor_t]) difference() {
-        cube([cav_l - 2, 2.4, 2]);
-        translate([-1, 1.2, 1.4]) rotate([0, 90, 0]) cylinder(d = 1.0, h = cav_l + 2);
+    // posts at the mounting holes, rests under the C edge
+    for (p = mh) translate([bx0 + p[0], by0 + p[1], floor_t]) difference() {
+        cylinder(d = mh_d + 2.2, h = post_h);
+        cylinder(d = 2.1, h = post_h + 1);
     }
+    for (x = [bx0 + 1, bx0 + board_l - 4]) translate([x, by0, floor_t]) cube([3, 1.2, post_h]);
 }
 
 module lid() {
@@ -93,25 +109,31 @@ module lid() {
             }
         }
         stack_holes(lid_t);
-        translate([L / 2, 5, lid_t - 0.5]) linear_extrude(1)
+        translate([L / 2, 4, lid_t - 0.5]) linear_extrude(1)
             text(str(ring, " MUX"), size = 4, halign = "center", font = "Liberation Sans:style=Bold");
-        translate([L / 2, -1.5, lid_t - 0.5]) linear_extrude(1)
-            text(ring == "OUTER" ? "-> ADC0  GP26" : ring == "CENTRAL" ? "-> ADC1  GP27" : "-> ADC2  GP28", size = 2.4, halign = "center");
-        translate([L / 2, -7.5, lid_t - 0.5]) linear_extrude(1)
+        translate([L / 2, -1, lid_t - 0.5]) linear_extrude(1) text(str("-> ", adc), size = 2.6, halign = "center");
+        translate([L / 2, -6.5, lid_t - 0.5]) linear_extrude(1)
             text(str(labels[0], "-", labels[len(labels) - 1], " = CH 0-", len(labels) - 1), size = 2.6, halign = "center");
     }
 }
 
 module board_dummy() {
-    color("royalblue") translate([bx0, by0, floor_t + post_h]) cube([board_l, board_w, board_t]);
-    color("black") translate([bx0 + board_l / 2 - 4, by0 + board_w / 2 - 4, floor_t + post_h + board_t]) cube([8, 8, 1.4]);
-    for (i = [0 : 15]) color("gold") translate([bx0 + 1.5 + i * (board_l - 3) / 15, by0 + 1.5, floor_t + post_h + board_t]) cylinder(d = 1.2, h = 0.3);
-    for (i = [0 : 7]) color("gold") translate([bx0 + 4 + i * 4.5, by0 + board_w - 1.5, floor_t + post_h + board_t]) cylinder(d = 1.2, h = 0.3);
-    color("silver") translate([cx0 + 1, cy0 + 4.2, floor_t + 1.4]) rotate([0, 90, 0]) cylinder(d = 0.8, h = cav_l - 2);
-    for (i = [0 : len(labels) - 1]) color("green")
-        translate([bx0 + 1.5 + i * (board_l - 3) / 15, -W / 2 - 8, floor_t + 4]) rotate([-90, 0, 0]) cylinder(d = 1.2, h = 8 + wall + in_margin);
-    for (j = [0 : 6]) color(j == 0 ? "green" : j < 5 ? "blue" : j == 5 ? "orange" : "black")
-        translate([cx0 + cav_l - 6, -3.6 + j * 1.2, floor_t + 4]) rotate([0, 90, 0]) cylinder(d = 1.0, h = 18);
+    z = floor_t + post_h;
+    color("midnightblue") translate([bx0, by0, z]) difference() {
+        cube([board_l, board_w, board_t]);
+        for (p = mh) translate([p[0], p[1], -1]) cylinder(d = mh_d, h = 4);
+    }
+    color("black") translate([bx0 + board_l / 2 - 5, by0 + 6, z + board_t]) cube([10, 5, 1.2]);
+    for (i = [0 : 15]) color("silver") translate([cx(i), by0 + c_row_y, z + board_t]) cylinder(d = 1.6, h = 0.2);
+    for (j = [0 : 7]) color("silver") translate([cx(ctl_first + j), by0 + ctl_row_y, z + board_t]) cylinder(d = 1.6, h = 0.2);
+    // pad SIG wires, in through the input wall and down into C0..Cn
+    for (i = [0 : len(labels) - 1]) color("green") {
+        translate([cx(i), -W / 2 - 8, pin_y]) rotate([-90, 0, 0]) cylinder(d = 1.2, h = 8 + wall + gap_in + c_row_y - 1);
+    }
+    // the 7-wire lead out of the control side
+    for (j = [0 : 7]) if (j != 2) color(j == 0 ? "black" : j == 1 ? "red" : j == 7 ? "green" : "royalblue")
+        translate([cx(ctl_first + j), by0 + ctl_row_y, pin_y]) rotate([-90, 0, 0]) cylinder(d = 1.0, h = 14);
+    color("black") translate([cx(ctl_first), by0 + ctl_row_y + 1, z + board_t + 0.6]) rotate([0, 90, 0]) cylinder(d = 0.6, h = 2 * pitch);  // EN-GND jumper
 }
 
 if (part == "base") base();

@@ -56,9 +56,10 @@ One CD74HC4067 per ring, each on its own Pico ADC input, select lines S0–S3 sh
 
 **Where they go:** stacked at the centre of the pan, under the tile layer, with the Pico on top. Four M3 bolts through the common hole grid hold the stack. The inner wires are then a few cm, the outer ones run radially (about 20 cm at most, see `wire_lengths.csv`), and the select bus stays short.
 
-- 66 × 35.5 × 10.4 mm base; the breakout sits on 4 posts (M2 self-tappers or glue). **Breakouts vary: measure yours** and set `board_l`, `board_w`.
-- 16 numbered holes along one side for each pad's SIG wire, 2 larger holes for the bundled grounds, and a groove for a bare GND bus wire inside.
-- Output slot at the end for a 7-wire lead: SIG, S0–S3, 3V3, GND. Tie EN to GND inside, and fit a 100 nF across VCC–GND.
+- Fits the common "16-Channel Analog Multiplexer" breakout (sold in panels, e.g. TS-YM-305: snap the boards apart). C0–C15 run along one long edge; GND, VCC, EN, S0–S3 and SIG along the other, opposite C4–C11; two 3 mm mounting holes at the ends of the control side. Board about 41 × 18.5 mm, **read from a photo: check with calipers** and edit the board block at the top of `mux_box.scad`.
+- 61 × 35.5 × 9.4 mm base. The board sits on 2 posts at its mounting holes (M2.5 or M2 self-tapper) and 2 rests under the C edge, 3 mm up to clear solder tails.
+- Input wall: 16 numbered holes, each directly opposite its C pin, for the SIG wire from each pad, plus 2 larger holes at the ends for the bundled pad grounds. Solder the wires straight into the board (no headers): in from the top, soldered underneath, before fitting.
+- Output wall: one slot opposite the control pins for the 7-wire lead to the Pico (GND, 3V3 to VCC, S0–S3, SIG). Jumper EN to GND on the board, and fit a 100 nF across VCC–GND.
 - Lid embossed with the ring, its ADC pin and the pad-to-channel map.
 
 ![mux box](renders/mux_exploded.png)
