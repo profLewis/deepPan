@@ -514,8 +514,14 @@ def fig_phase2():
     gnd = lambda x, y: ax.plot([x - 0.1, x + 0.1], [y, y], color=INK, lw=1.5)
     ax.add_patch(Circle((0.5, cy), 0.28, fc="#ecc94b", ec=INK))
     ax.add_patch(Circle((0.5, cy), 0.15, fc="#f6e05e", ec=INK))
-    ax.text(0.5, cy - 0.5, "piezo", ha="center", fontsize=8)
-    ax.plot([0.78, 1.0], [cy, cy], color=INK, lw=1.2)
+    ax.text(0.5, cy + 0.36, "piezo", ha="center", fontsize=8)
+    # red wire (ceramic side, signal) to the 1 kohm; black wire (brass side) to GND
+    ax.plot([0.78, 1.0], [cy, cy], color=RED, lw=2)
+    ax.text(0.8, cy + 0.12, "red", fontsize=6.8, color=RED)
+    ax.plot([0.5, 0.5], [cy - 0.28, cy - 0.6], color="black", lw=2)
+    gnd(0.5, cy - 0.6)
+    ax.text(0.56, cy - 0.45, "black", fontsize=6.8, color="black")
+    ax.text(0.5, cy - 0.78, "GND", ha="center", fontsize=7.5, fontweight="bold")
     ax.add_patch(Rectangle((1.0, cy - 0.1), 0.38, 0.2, fc="white", ec=INK))
     ax.text(1.19, cy + 0.2, "1 k\u03a9", ha="center", fontsize=7.5)
     ax.plot([1.38, 1.95], [cy, cy], color=INK, lw=1.2)
@@ -530,7 +536,8 @@ def fig_phase2():
     # rectifier
     ax.add_patch(Polygon([[1.95, cy - 0.15], [1.95, cy + 0.15], [2.25, cy]], fc="white", ec=INK))
     ax.plot([2.25, 2.25], [cy - 0.15, cy + 0.15], color=INK, lw=1.2)
-    ax.text(2.1, cy + 0.25, "diode", ha="center", fontsize=7.5)
+    ax.text(2.1, cy + 0.25, "1N4148", ha="center", fontsize=7.5)
+    ax.text(2.1, cy - 0.3, "signal\ndiode", ha="center", fontsize=6.5, color=QUIET, va="top")
     ax.plot([2.25, 3.35], [cy, cy], color=INK, lw=1.2)
     ax.plot([2.6, 2.6], [cy, cy - 0.3], color=INK, lw=1.2)
     ax.plot([2.45, 2.75], [cy - 0.3, cy - 0.3], color=INK, lw=1.5)
@@ -544,7 +551,8 @@ def fig_phase2():
     gnd(3.0, cy - 0.6)
     ax.text(3.15, cy - 0.38, "1 M\u03a9", fontsize=7.5)
     ax.text(3.4, cy, "\u2192 mux", va="center", fontsize=7.5)
-    ax.add_patch(Rectangle((0.15, cy - 1.15), 3.65, 1.6, fc="none", ec=PURPLE, ls="--", lw=1.2))
+    ax.text(2.45, cy - 0.98, "\u22a5 = GND, shared\nwith the Pico", fontsize=6.8, color=QUIET, va="center")
+    ax.add_patch(Rectangle((0.15, cy - 1.15), 3.65, 1.75, fc="none", ec=PURPLE, ls="--", lw=1.2))
     ax.text(3.95, cy + 0.4, "per pad: the zener clamps\nthe input to 3.3 V (and\n\u22120.7 V), so the capacitor\nstays \u2264 ~2.7 V: safe for\nthe mux and ADC. The cap\nholds the peak ~10 ms\n(1 M\u03a9 \u00d7 10 nF) for the scan.",
             fontsize=7.4, color=PURPLE, va="top")
     # stack of channel blocks
@@ -599,7 +607,7 @@ def fig_phase2():
     arrow(ax, px + 1.4, py + 5.2, 9.0, 5.0, color=BLUE, rad=-0.2)
     arrow(ax, 9.95, 3.3, 9.95, 4.3, color=ORANGE, ls="--")
     ax.text(10.05, 3.7, "BLE", fontsize=8, color=ORANGE)
-    ax.text(9.0, 1.95, "Per pad: 1N4728 zener\n(have), 1 k\u03a9, small signal\ndiode, 10 nF, 1 M\u03a9.\nTo buy: 2 \u00d7 CD74HC4067\nbreakouts + the R, C, D.\nTune values on real pads.",
+    ax.text(9.0, 1.95, "Per pad: 1N4728 zener\n(have), 1 k\u03a9, 1N4148\ndiode, 10 nF, 1 M\u03a9.\nTo buy: 2 \u00d7 CD74HC4067\nbreakouts + the R, C, D.\nTune values on real pads.",
             fontsize=7.8, color=QUIET, va="top")
     save(fig, "12_phase2_wiring")
 
@@ -722,7 +730,49 @@ def fig_padsizes():
     save(fig, "16_pad_sizes")
 
 
+# ---------------------------------------------------------------- diode orientation (physical parts)
+def fig_diodes():
+    fig, ax = blank(10.5, 4.7)
+    ax.text(0.2, 4.45, "Which way round: the band (cathode) faces the mux on the 1N4148, and the signal node on the 1N4728",
+            fontsize=10.5, fontweight="bold")
+    # 1N4148
+    y1 = 2.85
+    ax.text(0.2, 3.95, "1N4148 signal diode (the rectifier)", fontsize=10, fontweight="bold")
+    ax.text(0.2, 3.68, "small orange-red glass body, black band at one end", fontsize=8.5, color=QUIET)
+    x, w, h = 1.4, 1.3, 0.38
+    ax.plot([x - 0.6, x], [y1, y1], color="#999", lw=2.5)
+    ax.plot([x + w, x + w + 0.6], [y1, y1], color="#999", lw=2.5)
+    ax.add_patch(FancyBboxPatch((x, y1 - h / 2), w, h, boxstyle="round,pad=0,rounding_size=0.08", fc="#e8604c", ec=INK, lw=1))
+    ax.add_patch(Rectangle((x + w - 0.22, y1 - h / 2), 0.14, h, fc="black", ec="black"))
+    ax.text(0.75, y1 - 0.4, "from the 1 k\u03a9 /\nzener node", ha="center", fontsize=8, va="top")
+    ax.text(3.45, y1 - 0.4, "to 10 nF, 1 M\u03a9\nand the mux", ha="center", fontsize=8, va="top")
+    ax.annotate("black band = cathode, towards the mux", (2.55, y1 - 0.2), (1.05, y1 - 1.25), fontsize=8.5, color=RED,
+                arrowprops=dict(arrowstyle="->", color=RED))
+    sx = 4.75
+    ax.plot([sx - 0.4, sx], [y1, y1], color=INK, lw=1.3)
+    ax.add_patch(Polygon([[sx, y1 - 0.17], [sx, y1 + 0.17], [sx + 0.34, y1]], fc="white", ec=INK))
+    ax.plot([sx + 0.34, sx + 0.34], [y1 - 0.17, y1 + 0.17], color=INK, lw=2)
+    ax.plot([sx + 0.34, sx + 0.74], [y1, y1], color=INK, lw=1.3)
+    ax.text(sx + 0.17, y1 - 0.4, "in the diagram:\nthe bar is the band", ha="center", fontsize=8, va="top", color=QUIET)
+    # 1N4728, vertical
+    zx, zy = 9.4, 2.35
+    ax.text(6.4, 3.95, "1N4728 zener (the clamp)", fontsize=10, fontweight="bold")
+    ax.text(6.4, 3.68, "larger body, band at one end", fontsize=8.5, color=QUIET)
+    ax.plot([zx, zx], [zy + 0.65, zy + 1.0], color="#999", lw=2.5)
+    ax.plot([zx, zx], [zy - 0.65, zy - 1.0], color="#999", lw=2.5)
+    ax.add_patch(FancyBboxPatch((zx - 0.22, zy - 0.65), 0.44, 1.3, boxstyle="round,pad=0,rounding_size=0.08", fc="#333", ec=INK))
+    ax.add_patch(Rectangle((zx - 0.22, zy + 0.38), 0.44, 0.14, fc="#ddd", ec="#ddd"))
+    ax.text(zx, zy + 1.1, "to the signal node", ha="center", fontsize=8, va="bottom")
+    ax.text(zx, zy - 1.1, "GND", ha="center", fontsize=8.5, va="top", fontweight="bold")
+    ax.annotate("band = cathode,\nup to the signal node", (zx - 0.24, zy + 0.45), (6.4, zy + 0.75), fontsize=8.5, color=RED,
+                arrowprops=dict(arrowstyle="->", color=RED))
+    ax.text(6.4, zy - 0.35, "band colour varies by maker:\na black body has a grey or\nwhite band; a glass body\nhas a black band", fontsize=7.8, color=QUIET, va="top")
+    ax.text(0.2, 0.2, "Check with a meter on diode test: about 0.6 V with the red probe on the plain end (anode) and black on the band (cathode); nothing the other way round.",
+            fontsize=8.3, color=INK)
+    save(fig, "17_diode_orientation")
+
+
 for f in [fig_roadmap, fig_stick, fig_xiao, fig_power, fig_firmware, fig_hit, fig_frames,
-          fig_mockup, fig_clusters, fig_drift, fig_calflow, fig_phase2, fig_fusion, fig_padpos, fig_selfcal, fig_padsizes]:
+          fig_mockup, fig_clusters, fig_drift, fig_calflow, fig_phase2, fig_fusion, fig_padpos, fig_selfcal, fig_padsizes, fig_diodes]:
     f()
 print(sorted(os.listdir(OUT)))

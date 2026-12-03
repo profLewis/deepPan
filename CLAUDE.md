@@ -33,6 +33,14 @@ An electronic tenor steel pan, built in three prototype stages. This file hands 
 - Branch `active-sticks` holds the reorganisation and all stage 1 and 2 material. It is not yet merged to `main`.
 - The owner will solder the LiPo to the XIAO's underside BAT+/BAT− pads, with the switch in the + lead.
 
+## Progress later on 3 Dec 2026
+
+- **M1 run on hardware:** the board is a Sense (IMU found, green LED). Result: 829.4 Hz, 0 lost on USB, 0 bad checksums, **2 samples missed by the MCU** in 60 s (loop stalls), accel saturated on 26 samples from hard desk taps (±16 g limit), gyro bias up to 2.5 dps, |g| = 1.005. Near pass. **Fix next:** read the LSM6DS3TR-C through its FIFO (continuous, 833 Hz, gyro + accel), keep the 21-byte packet, re-run until "Missed by MCU" = 0, and save the summary to `stage1_sticks/results/M1_bench_stream/`.
+- **Battery connection decided:** keep the battery's 1.25 mm Ultra Micro plug. Solder a mating 1.25 mm 2-pin pigtail (from a male + female pairs pack ordered on Amazon) to the XIAO's BAT+/BAT− pads, with the slide switch in the + lead. Check mating fit and polarity with a meter first; tape or glue the plugged joint against impact. Fallback: cut the plug and solder direct.
+- **Also ordered or being ordered:** heatshrink assortment, Araldite Rapid (epoxy the board over a layer of polyimide tape so it can be cut free later), a no-clean flux pen, hardwood dowel for practice sticks, possibly a second PP458 pair.
+- **Stage 2 per-pad circuit (drawn in `12_phase2_wiring.png`, orientation in `17_diode_orientation.png`):** piezo red → 1 kΩ → node A; 1N4728 zener node A → GND (band to node A); 1N4148 node A → node B (band to node B); 10 nF and 1 MΩ node B → GND; node B → mux Cn; piezo black → GND. Piezo mounts brass side to the cardboard. Parts per pad: 1 kΩ, 1 MΩ, 10 nF (code 103), 1N4148, 1N4728; plus 100 nF decoupling per mux.
+- **Open question:** how to build 29 copies of that circuit. Suggested: all channels on one stripboard next to the mux (twisted-pair leads from each piezo), in a 3D-printed tray; a small custom PCB later.
+
 ## Next steps
 
 1. **M1:** flash `stage1_sticks/firmware/m1_imu_stream/m1_imu_stream.ino` (Arduino IDE, "Seeed nRF52 Boards" core, not mbed; board "Seeed XIAO nRF52840 Sense"), then run `python stage1_sticks/host/m1_log.py`. Pass mark: no dropped samples over 60 s. The sketch hasn't run on hardware yet. If the LED stays solid red, the IMU wasn't found: check the board really is a Sense and that the IMU bus is `Wire1`.

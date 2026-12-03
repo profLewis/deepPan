@@ -27,6 +27,8 @@ Part of [deepPan](../README.md). Stage 2 adds a hit sensor under each pad of the
 
 The zener sits **before** the rectifier on purpose. A 1 W zener's leakage (up to ~100 µA near 1 V, per the 1N47xx datasheets) would drain the 10 nF hold capacitor in well under a millisecond if it were on that node; in front of the rectifier, the diode blocks it. Its leakage still loads the piezo slightly, which may soften the quietest hits: measure that in milestone P1, and if it matters, swap in a dual Schottky clamp (BAT54S to 3V3 and GND) at the same node. Only the 1N4728 suits this circuit: the rest of the 1N4728–1N4737 kit (3.6–7.5 V) clamps too high for 3.3 V inputs.
 
+![Diode orientation](../stage1_sticks/docs/figs/17_diode_orientation.png)
+
 The Pico scans every channel in a loop: set S0–S3, let the mux settle, read ADC0 and ADC1. It reports a hit when a channel's held peak rises past a threshold, sending the pad, amplitude and a microsecond timestamp over USB serial to the host.
 
 ## Fusion and self-calibration
