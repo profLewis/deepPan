@@ -12,7 +12,7 @@ import math
 import trimesh
 
 # Source data URL — downloaded on demand if not present locally
-SOURCE_OBJ_URL = "https://github.com/profLewis/deepPan/raw/main/data/Tenor%20Pan%20only.obj"
+SOURCE_OBJ_URL = "https://github.com/profLewis/deepPan/raw/main/stage3_printed_pan/data/Tenor%20Pan%20only.obj"
 SOURCE_OBJ_PATH = "data/Tenor Pan only.obj"
 
 
