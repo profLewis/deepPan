@@ -19,8 +19,13 @@ Part of [deepPan](../README.md). Stage 2 adds a hit sensor under each pad of the
 | Raspberry Pi Pico 2 | 1 | yes (2) | ADC0/ADC1 read the muxes; GP10–GP13 drive S0–S3 |
 | CD74HC4067 16:1 analog mux breakout | 2 | no | Mux A: pads 1–16, mux B: pads 17–29; run from 3V3, EN to GND |
 | Piezo disc | 29 | 9 | One per pad, under the centre |
-| Peak-hold per pad: 1 kΩ, small signal diode, 10 nF, 1 MΩ | 29 sets | no | Holds the peak for ~10 ms, so the scan can't miss a hit; tune on real pads |
+| Input clamp per pad: 1N4728 (3.3 V, 1 W zener) | 29 | yes (1N4728–1N4737 kit) | Protects the mux and ADC: see below |
+| Peak-hold per pad: 1 kΩ, small signal diode (e.g. 1N4148), 10 nF, 1 MΩ | 29 sets | no | Holds the peak for ~10 ms, so the scan can't miss a hit; tune on real pads |
 | eBay piezo shock modules (digital out) | 6 | yes | Fallback for timing-only pads; power from 3V3 |
+
+**Input protection.** A hard hit can drive a piezo to tens of volts, but the CD74HC4067 and the Pico's ADC tolerate only a little above their 3.3 V supply. Each channel therefore runs: piezo → 1 kΩ → **1N4728 zener to GND** → rectifier diode → 10 nF ∥ 1 MΩ → mux input. The zener clamps the input node at about 3.3 V and, conducting forwards, at about −0.7 V; the 1 kΩ limits the clamp current. After the rectifier's drop, the held voltage can't exceed about 2.7 V.
+
+The zener sits **before** the rectifier on purpose. A 1 W zener's leakage (up to ~100 µA near 1 V, per the 1N47xx datasheets) would drain the 10 nF hold capacitor in well under a millisecond if it were on that node; in front of the rectifier, the diode blocks it. Its leakage still loads the piezo slightly, which may soften the quietest hits: measure that in milestone P1, and if it matters, swap in a dual Schottky clamp (BAT54S to 3V3 and GND) at the same node. Only the 1N4728 suits this circuit: the rest of the 1N4728–1N4737 kit (3.6–7.5 V) clamps too high for 3.3 V inputs.
 
 The Pico scans every channel in a loop: set S0–S3, let the mux settle, read ADC0 and ADC1. It reports a hit when a channel's held peak rises past a threshold, sending the pad, amplitude and a microsecond timestamp over USB serial to the host.
 
@@ -36,7 +41,7 @@ Each signal is a noisy clue. Piezos pick up crosstalk from neighbouring pads, th
 
 | # | Milestone | Test | Pass mark |
 | --- | --- | --- | --- |
-| P1 | One pad | Scope or log one piezo through its peak-hold; soft to hard hits | Peak tracks strength; held for the scan interval |
+| P1 | One pad | Scope or log one piezo through its clamp and peak-hold; soft to hard hits | Peak tracks strength; held for the scan interval; never above ~2.9 V on the hardest hits; soft hits still register with the zener fitted |
 | P2 | 9 pads, one mux | Hit each pad 20 times; log all channels | Crosstalk matrix measured; the struck pad is the largest ≥ 95% of the time |
 | P3 | Time sync | Stick and drum log the same hits | Hits matched one to one; offset and jitter measured |
 | P4 | Fusion | Prompted test on the 9 pads with and without the drum | Fused accuracy beats the stick alone and the drum alone |

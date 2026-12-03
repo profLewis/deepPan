@@ -28,6 +28,7 @@ An electronic tenor steel pan, built in three prototype stages. This file hands 
 ## Status (3 Dec 2026)
 
 - Hardware in hand: 1 XIAO nRF52840 Sense, 2 × E-flite 150 mAh 1S LiPo (PH 1.25 plug, 3C maximum charge), PP458 sticks, polyimide tape, SPDT slide switches, Wilson overgrip. A 3-pack of XIAO Sense boards is due on 13 Dec. Also in hand: 2 × Pico 2, a DFPlayer Mini, 9 enclosed piezos and 6 eBay piezo shock modules.
+- Stage 2 input protection: a 1N4728 (3.3 V) zener per pad, from the input node (after the 1 kΩ, **before** the rectifier diode) to GND. The owner has a 1N4728–1N4737 kit. Don't move the zener onto the hold capacitor: its leakage would drain it.
 - To buy for stage 2: 2 × CD74HC4067 breakouts, and per pad 1 kΩ, 1 MΩ, 10 nF and a small signal diode (peak-hold); 20 more piezos for all 29 pads.
 - Branch `active-sticks` holds the reorganisation and all stage 1 and 2 material. It is not yet merged to `main`.
 - The owner will solder the LiPo to the XIAO's underside BAT+/BAT− pads, with the switch in the + lead.

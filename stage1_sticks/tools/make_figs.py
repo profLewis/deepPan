@@ -506,34 +506,47 @@ def fig_calflow():
 # ---------------------------------------------------------------- phase 2 wiring
 def fig_phase2():
     fig, ax = blank(11, 7.4)
-    ax.text(0.2, 7.15, "Phase 2 wiring: every pad through a peak-hold into two 16:1 multiplexers", fontsize=12, fontweight="bold")
+    ax.text(0.2, 7.15, "Phase 2 wiring: every pad clamped, peak-held, then into two 16:1 multiplexers", fontsize=12, fontweight="bold")
     ax.text(0.2, 6.8, "Two CD74HC4067s on 2 ADC pins cover up to 32 pads (29 for a full tenor). The Pico scans all channels in a loop.",
             fontsize=8.8, color=QUIET)
     # one conditioned channel, drawn in detail
     cy = 5.7
-    ax.add_patch(Circle((0.6, cy), 0.3, fc="#ecc94b", ec=INK))
-    ax.add_patch(Circle((0.6, cy), 0.16, fc="#f6e05e", ec=INK))
-    ax.text(0.6, cy - 0.5, "piezo", ha="center", fontsize=8)
-    ax.plot([0.9, 1.3], [cy, cy], color=INK, lw=1.2)
-    ax.add_patch(Rectangle((1.3, cy - 0.1), 0.4, 0.2, fc="white", ec=INK))
-    ax.text(1.5, cy + 0.2, "1 k\u03a9", ha="center", fontsize=7.5)
-    ax.plot([1.7, 2.0], [cy, cy], color=INK, lw=1.2)
-    ax.add_patch(Polygon([[2.0, cy - 0.15], [2.0, cy + 0.15], [2.3, cy]], fc="white", ec=INK))
-    ax.plot([2.3, 2.3], [cy - 0.15, cy + 0.15], color=INK, lw=1.2)
-    ax.text(2.15, cy + 0.25, "diode", ha="center", fontsize=7.5)
-    ax.plot([2.3, 3.3], [cy, cy], color=INK, lw=1.2)
-    ax.plot([2.65, 2.65], [cy, cy - 0.3], color=INK, lw=1.2)
-    ax.plot([2.5, 2.8], [cy - 0.3, cy - 0.3], color=INK, lw=1.5)
-    ax.plot([2.5, 2.8], [cy - 0.38, cy - 0.38], color=INK, lw=1.5)
-    ax.plot([2.65, 2.65], [cy - 0.38, cy - 0.6], color=INK, lw=1.2)
-    ax.text(2.65, cy - 0.8, "10 nF", ha="center", fontsize=7.5)
-    ax.plot([3.05, 3.05], [cy, cy - 0.15], color=INK, lw=1.2)
-    ax.add_patch(Rectangle((2.95, cy - 0.5), 0.2, 0.35, fc="white", ec=INK))
-    ax.plot([3.05, 3.05], [cy - 0.5, cy - 0.6], color=INK, lw=1.2)
-    ax.text(3.25, cy - 0.38, "1 M\u03a9", fontsize=7.5)
-    ax.add_patch(Rectangle((0.15, cy - 1.0), 3.5, 1.45, fc="none", ec=PURPLE, ls="--", lw=1.2))
-    ax.text(3.85, cy + 0.4, "peak-hold, one per pad:\nholds the hit's peak\n~10 ms (1 M\u03a9 \u00d7 10 nF)\nso the scan can't miss it;\nvalue = strike strength",
-            fontsize=7.6, color=PURPLE, va="top")
+    gnd = lambda x, y: ax.plot([x - 0.1, x + 0.1], [y, y], color=INK, lw=1.5)
+    ax.add_patch(Circle((0.5, cy), 0.28, fc="#ecc94b", ec=INK))
+    ax.add_patch(Circle((0.5, cy), 0.15, fc="#f6e05e", ec=INK))
+    ax.text(0.5, cy - 0.5, "piezo", ha="center", fontsize=8)
+    ax.plot([0.78, 1.0], [cy, cy], color=INK, lw=1.2)
+    ax.add_patch(Rectangle((1.0, cy - 0.1), 0.38, 0.2, fc="white", ec=INK))
+    ax.text(1.19, cy + 0.2, "1 k\u03a9", ha="center", fontsize=7.5)
+    ax.plot([1.38, 1.95], [cy, cy], color=INK, lw=1.2)
+    # zener: cathode to the input node, anode to GND
+    zx = 1.68
+    ax.plot([zx, zx], [cy, cy - 0.2], color=INK, lw=1.2)
+    ax.add_patch(Polygon([[zx - 0.13, cy - 0.46], [zx + 0.13, cy - 0.46], [zx, cy - 0.2]], fc="white", ec=RED, lw=1.3))
+    ax.plot([zx - 0.15, zx - 0.13, zx + 0.13, zx + 0.15], [cy - 0.16, cy - 0.2, cy - 0.2, cy - 0.24], color=RED, lw=1.5)
+    ax.plot([zx, zx], [cy - 0.46, cy - 0.6], color=INK, lw=1.2)
+    gnd(zx, cy - 0.6)
+    ax.text(zx, cy - 0.82, "1N4728\n3.3 V zener", ha="center", fontsize=7, color=RED, va="top")
+    # rectifier
+    ax.add_patch(Polygon([[1.95, cy - 0.15], [1.95, cy + 0.15], [2.25, cy]], fc="white", ec=INK))
+    ax.plot([2.25, 2.25], [cy - 0.15, cy + 0.15], color=INK, lw=1.2)
+    ax.text(2.1, cy + 0.25, "diode", ha="center", fontsize=7.5)
+    ax.plot([2.25, 3.35], [cy, cy], color=INK, lw=1.2)
+    ax.plot([2.6, 2.6], [cy, cy - 0.3], color=INK, lw=1.2)
+    ax.plot([2.45, 2.75], [cy - 0.3, cy - 0.3], color=INK, lw=1.5)
+    ax.plot([2.45, 2.75], [cy - 0.38, cy - 0.38], color=INK, lw=1.5)
+    ax.plot([2.6, 2.6], [cy - 0.38, cy - 0.6], color=INK, lw=1.2)
+    gnd(2.6, cy - 0.6)
+    ax.text(2.6, cy - 0.8, "10 nF", ha="center", fontsize=7.5)
+    ax.plot([3.0, 3.0], [cy, cy - 0.15], color=INK, lw=1.2)
+    ax.add_patch(Rectangle((2.9, cy - 0.5), 0.2, 0.35, fc="white", ec=INK))
+    ax.plot([3.0, 3.0], [cy - 0.5, cy - 0.6], color=INK, lw=1.2)
+    gnd(3.0, cy - 0.6)
+    ax.text(3.15, cy - 0.38, "1 M\u03a9", fontsize=7.5)
+    ax.text(3.4, cy, "\u2192 mux", va="center", fontsize=7.5)
+    ax.add_patch(Rectangle((0.15, cy - 1.15), 3.65, 1.6, fc="none", ec=PURPLE, ls="--", lw=1.2))
+    ax.text(3.95, cy + 0.4, "per pad: the zener clamps\nthe input to 3.3 V (and\n\u22120.7 V), so the capacitor\nstays \u2264 ~2.7 V: safe for\nthe mux and ADC. The cap\nholds the peak ~10 ms\n(1 M\u03a9 \u00d7 10 nF) for the scan.",
+            fontsize=7.4, color=PURPLE, va="top")
     # stack of channel blocks
     labels = ["pad 1", "pad 2", "pad 3", "\u22ee", "pad 16"]
     ys = [4.1, 3.6, 3.1, 2.65, 2.2]
@@ -586,7 +599,7 @@ def fig_phase2():
     arrow(ax, px + 1.4, py + 5.2, 9.0, 5.0, color=BLUE, rad=-0.2)
     arrow(ax, 9.95, 3.3, 9.95, 4.3, color=ORANGE, ls="--")
     ax.text(10.05, 3.7, "BLE", fontsize=8, color=ORANGE)
-    ax.text(9.0, 1.95, "To buy: 2 \u00d7 CD74HC4067\nbreakouts, and per pad\n1 k\u03a9, 1 M\u03a9, 10 nF and\na small signal diode.\nStarting values: tune\non the real pads.",
+    ax.text(9.0, 1.95, "Per pad: 1N4728 zener\n(have), 1 k\u03a9, small signal\ndiode, 10 nF, 1 M\u03a9.\nTo buy: 2 \u00d7 CD74HC4067\nbreakouts + the R, C, D.\nTune values on real pads.",
             fontsize=7.8, color=QUIET, va="top")
     save(fig, "12_phase2_wiring")
 

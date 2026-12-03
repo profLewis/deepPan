@@ -188,7 +188,7 @@ Each milestone ends in a test with a pass mark. The targets are starting points,
 
 ## Looking ahead, risks and open questions
 
-**Phase 2 ([stage2_mockup](../stage2_mockup/)): piezos under the cardboard mock-up, through multiplexers.** Glue a piezo under each pad and read them all with a Raspberry Pi Pico 2 through analog multiplexers. Two 16:1 CD74HC4067 muxes on ADC0 and ADC1 cover up to 32 pads (a full tenor is 29), and they share the 4 select lines S0–S3. Piezo pulses last only milliseconds, so give each pad a simple peak-hold (series resistor, diode, 10 nF capacitor, 1 MΩ bleed). Each channel then holds its peak for about 10 ms, and the scan reads strike strength without missing hits. The RP2350's ADC is fast enough to sweep 32 channels many times within that hold time. You already have 9 enclosed piezos and 2 Pico 2 boards; the 6 eBay shock modules are a fallback for timing-only pads.
+**Phase 2 ([stage2_mockup](../stage2_mockup/)): piezos under the cardboard mock-up, through multiplexers.** Glue a piezo under each pad and read them all with a Raspberry Pi Pico 2 through analog multiplexers. Two 16:1 CD74HC4067 muxes on ADC0 and ADC1 cover up to 32 pads (a full tenor is 29), and they share the 4 select lines S0–S3. Piezo pulses last only milliseconds, so give each pad a 3.3 V zener clamp (1N4728, protecting the mux and ADC from piezo spikes of tens of volts) followed by a simple peak-hold (series resistor, diode, 10 nF capacitor, 1 MΩ bleed). Each channel then holds its peak for about 10 ms, and the scan reads strike strength without missing hits. The RP2350's ADC is fast enough to sweep 32 channels many times within that hold time. You already have 9 enclosed piezos and 2 Pico 2 boards; the 6 eBay shock modules are a fallback for timing-only pads.
 
 
 ![Phase 2 multiplexer wiring](docs/figs/12_phase2_wiring.png)
@@ -225,6 +225,7 @@ where R(q) is the stick's orientation at impact, L the pivot-to-tip length, and 
 - **Wooden shaft vibration.** Impact ringing in the shaft may blur the accelerometer spike. Check the hit window plots in M3.
 - **BLE latency with two sticks.** The connection interval sets the floor. Measure it in M7 and M8 before committing to BLE MIDI over a USB dongle receiver.
 - **Strike position resolution.** Forearm translation may limit within-pad position more than orientation error does. Measure it in M6b; the fix is a wrist IMU.
+- **Clamp leakage.** The 1N4728 zener sits before the peak-hold's rectifier, so its leakage can't drain the hold capacitor, but it may soften the quietest hits. Check in stage 2 milestone P1; the alternative is a BAT54S Schottky clamp.
 - **Mux channel crosstalk and settling.** After switching channels, allow settling time or discard the first ADC sample; check with one pad hit and the others quiet.
 - **Geometry between sessions.** If the player or the mock-up moves, the calibration shifts. Anchoring on the home note covers yaw; larger moves need a quick recalibration.
 - **Open: sound source.** Is it a DAW on the laptop, or should the stick or the drum play samples itself? The DFPlayer Mini in the Pi Hut order could make the drum self-contained.
