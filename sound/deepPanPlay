@@ -236,6 +236,8 @@ def main():
         sounds_dir = args.sounds_dir
     else:
         sounds_dir = get_script_dir() / 'sounds'
+        if not sounds_dir.exists():  # generated at the repo root for the web player
+            sounds_dir = get_script_dir().parent / 'sounds'
 
     if not sounds_dir.exists():
         print(f"Error: Sounds directory not found: {sounds_dir}", file=sys.stderr)

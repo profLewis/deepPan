@@ -14,6 +14,16 @@ layout: default
 - **[Sound Designer](synth.html)** -- Design steel pan sounds with real-time synthesis, 14 parameter controls, and 5 presets.
 - **[Google Colab Notebook](https://colab.research.google.com/github/profLewis/deepPan/blob/main/deepPan_Colab.ipynb)** -- Run the synthesizer in the cloud with no installation.
 
+## Prototype stages
+
+deepPan is being built in three stages. Each one gets its own page here, with simulations and results added as they come in.
+
+- **[Stage 1: active sticks](stage1_sticks/)** -- IMU drumsticks that detect hits, velocity, which note was struck and where on the pad. [Plan (PDF)](stage1_sticks/docs/plan.pdf) · [Results](stage1_sticks/results/)
+- **[Stage 2: sensed mock-up](stage2_mockup/)** -- piezo hit sensors under a cardboard mock-up, fused with the sticks. [Results](stage2_mockup/results/)
+- **[Stage 3: 3D-printed pan](stage3_printed_pan/)** -- the printable tenor pan below, with a sensor mount in every note pad.
+
+![Roadmap](stage1_sticks/docs/figs/01_roadmap.png)
+
 ## Project Overview
 
 This project creates a **3D printable tenor steel pan** from a 3D scanned model. The pan is split into printable sections with individually mountable note pads, enabling replacement of damaged notes, experimentation with materials and tuning, and educational exploration of steel pan acoustics.

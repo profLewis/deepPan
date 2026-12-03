@@ -1,6 +1,6 @@
 theme: jekyll-theme-cayman
 title: deepPan
-description: 3D printable tenor steel pan with section generator, note pads, and interactive sound design tools
+description: An electronic tenor steel pan in three stages - active IMU sticks, a sensed mock-up and a 3D-printable pan - with interactive sound design tools
 baseurl: /deepPan
 url: https://proflewis.github.io
 
@@ -9,9 +9,12 @@ exclude:
   - "*.ipynb"
   - "*.mid"
   - deepPanPlay
-  - data/
-  - samples/
-  - urbanpan_samples/
+  - stage3_printed_pan/data/
+  - stage3_printed_pan/old/
+  - sound/samples/
+  - sound/urbanpan_samples/
+  - sound/deepPanPlay
+  - "*.ino"
   - __pycache__/
   - Gemfile
   - Gemfile.lock
