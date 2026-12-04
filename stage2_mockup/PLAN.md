@@ -160,7 +160,7 @@ Electronics parts are in [README.md](README.md) and CLAUDE.md.
 | --- | --- | --- |
 | P1 ✅ | Clean the scan: isolate the playing surface, remove stray objects (sticks found and removed), and build the surface in the level frame | `surface.npz`, `renders/surface.png` |
 | P2 | Re-tessellate on the real surface: map the groove cells onto it; per pad, the best-fit plane, outline and piezo point (the pad centroid on the surface, projected) | `tiles3d.json` |
-| P3 | Tiles: `make_tiles.py` with the new outlines, magnet bosses and pockets, 2 locating pins, M2 screw bosses for the lids. Checks: no supports, fits the bed, sections | `print/tiles3d/` |
+| P3 | Tiles: `make_tiles.py` with the new outlines (magnets, pins, lid screws and the circuit-on-lid are in already; first batch = I3, `print/first_batch/`), M2 screw bosses for the lids. Checks: no supports, fits the bed, sections | `print/tiles3d/` |
 | P4 | Pad skins: flat underside on the pad's plane, top from the scan, 2 mm minimum. Checks: fits the bed, no overhangs | `print/skins/` |
 | P5 | Frame and body: ribs, ring arcs, brackets and TPU pads; wall segments (upright, dovetails, rib slots, rim lip, 2 hanging bosses at O3 and O9); bottom plate sectors with the Pico and mux mounts | `print/frame/`, `print/wall/`, `print/bottom/` |
 | P6 | Test print: O3, C3 and I1 (skin, tile, lid) and one frame segment. Tap test: signal, and crosstalk O3 to C3 | Results in `results/` |
@@ -171,7 +171,7 @@ Stage 3's shell (`stage3_printed_pan/`) isn't used. Its scan handling and levell
 ## Decisions needed
 
 1. Agree the stack: printed skin on a flat tile on a flat-part frame (above).
-2. ~~Skin~~ decided: PLA, 2 mm minimum at the edges (PLA-CF later).
+2. ~~Skin~~ decided: PLA, 3 mm minimum (magnet pockets are 2.1 deep; PLA-CF later).
 3. ~~Isolating pads~~ decided: Flex TPU Air.
 4. ~~Skin holding~~ decided: magnets, about every 30 mm plus 2 at the piezo.
 5. ~~Wall height~~ decided: full height, down to y = −122 mm (about 175 mm at the rim), as in stage 3.

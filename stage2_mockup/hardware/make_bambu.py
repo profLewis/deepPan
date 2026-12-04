@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Bambu Studio project files (.3mf) with every setting in them, for the P1S 0.4 nozzle.
+
+Uses Bambu Studio's own command line and system presets (from the installed app), with the
+inheritance resolved here (the command line doesn't resolve it fully), plus the overrides
+below. Each plate holds one filament. The project is then sliced once by Bambu Studio to
+check it: no supports, no mesh repairs, filament and time per plate.
+
+    python make_bambu.py first_batch     # -> print/first_batch/first_batch.3mf
+
+Open the .3mf in Bambu Studio, say yes to loading the project's presets, pick each plate,
+check the AMS slot matches the filament named on the plate, and print.
+"""
+import copy
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+import trimesh
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+APP = "/Applications/BambuStudio.app"
+EXE = f"{APP}/Contents/MacOS/BambuStudio"
+PROFILES = f"{APP}/Contents/Resources/profiles/BBL"
+
+MACHINE = "Bambu Lab P1S 0.4 nozzle"
+
+COMMON = {
+    "enable_support": "0",                 # nothing in these parts needs support
+    "enable_prime_tower": "0",             # one filament per file: no tower, no purging
+    "brim_type": "auto_brim",
+    "seam_position": "aligned",
+    "sparse_infill_pattern": "gyroid",
+}
+PROCESSES = {
+    # skins, lids, test strip: fine layers for the curved playing face, stiff
+    "PLA fine": dict(base="0.12mm Fine @BBL X1C", set=dict(COMMON, **{
+        "wall_loops": "3", "top_shell_layers": "6", "bottom_shell_layers": "5",
+        "sparse_infill_density": "40%"})),
+    # foaming tiles: walls are 2-2.4 mm so mostly perimeters anyway
+    "ePLA-LW tiles": dict(base="0.20mm Standard @BBL X1C", set=dict(COMMON, **{
+        "wall_loops": "3", "top_shell_layers": "4", "bottom_shell_layers": "3",
+        "sparse_infill_density": "15%"})),
+}
+FILAMENTS = {
+    "PLA": dict(base="Bambu PLA Matte @BBL P1S 0.4 nozzle", name="deepPan PLA Matte", set={}),
+    "ePLA-LW": dict(base="Bambu PLA Aero @BBL X1C", name="deepPan eSUN ePLA-LW", set={
+        # foaming: more heat = more foam = less flow. 230 C / 0.65 is moderate foaming, so
+        # the piezo seat and magnet pockets stay crisp. Raise to 240-250 C with 0.5-0.55 for
+        # lighter, rougher parts.
+        "nozzle_temperature": ["230"], "nozzle_temperature_initial_layer": ["230"],
+        "filament_flow_ratio": ["0.65"], "filament_vendor": ["eSUN"],
+        "filament_max_volumetric_speed": ["6"]}),
+}
+BATCHES = {
+    "first_batch": [   # one project file per filament: (suffix, process, filament, [(file, object name)])
+        ("PLA", "PLA fine", "PLA", [("print/first_batch/fit_test.3mf", "fit test strip"),
+                                    ("print/tiles/skins/skin_I3.3mf", "skin I3"),
+                                    ("print/tiles/lids/lid_I3.3mf", "lid I3")]),
+        ("ePLA-LW", "ePLA-LW tiles", "ePLA-LW", [("print/tiles/tile_I3.3mf", "tile I3")]),
+    ],
+}
+
+
+def find(kind, name):
+    for k in (kind, "machine", "process", "filament"):
+        p = os.path.join(PROFILES, k, name + ".json")
+        if os.path.exists(p):
+            return p
+    raise FileNotFoundError(name)
+
+
+def resolve(kind, name):
+    """A system preset with its inherits/include chain merged in (child wins)."""
+    d = json.load(open(find(kind, name)))
+    out = {}
+    if d.get("inherits"):
+        out.update(resolve(kind, d["inherits"]))
+    for inc in d.get("include", []):
+        out.update(resolve(kind, inc))
+    out.update({k: v for k, v in d.items() if k not in ("inherits", "include")})
+    return out
+
+
+def preset(kind, base, name, overrides, tmp):
+    d = resolve(kind, base)
+    d.update(copy.deepcopy(overrides))
+    d.update({"name": name, "instantiation": "true"})
+    if name != base:                                    # a user preset on top of the system one
+        d.update({"from": "User", "inherits": base})
+    for k in ("setting_id", "filament_settings_id", "print_settings_id"):
+        d.pop(k, None)
+    if kind == "filament":
+        d["filament_settings_id"] = [name]
+    elif kind == "process":
+        d["print_settings_id"] = name
+    # single-nozzle printer: one value per list
+    for k, v in list(d.items()):
+        if isinstance(v, list) and len(v) == 2 and kind == "filament" and k.startswith(("nozzle_", "filament_", "long_", "retraction_")):
+            d[k] = v[:1]
+    p = os.path.join(tmp, re.sub(r"\W+", "_", name) + ".json")
+    json.dump(d, open(p, "w"), indent=1)
+    return p
+
+
+def named_copy(src, name, tmp):
+    """Re-export as STL named after the object (Bambu shows the file name)."""
+    m = trimesh.load(os.path.join(HERE, src), force="mesh", process=False)
+    p = os.path.join(tmp, name + ".stl")      # the command line takes filament ids only with STL
+    m.export(p)
+    return p
+
+
+def run(args, cwd):
+    r = subprocess.run([EXE] + args, cwd=cwd, capture_output=True, text=True)
+    res = os.path.join(cwd, "result.json")
+    out = json.load(open(res)) if os.path.exists(res) else {}
+    if r.returncode != 0 or out.get("return_code", 0) != 0:
+        sys.exit(f"Bambu Studio failed ({r.returncode}): {out.get('error_string')}\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}")
+    return out
+
+
+def build_project(batch, suffix, proc, fil, items):
+    outdir = os.path.join(HERE, "print", batch)
+    os.makedirs(outdir, exist_ok=True)
+    final = os.path.join(outdir, f"{batch}_{suffix}.3mf")
+    with tempfile.TemporaryDirectory() as tmp:
+        machine = preset("machine", MACHINE, MACHINE, {}, tmp)   # keeps its name: presets list it as compatible
+        process = preset("process", PROCESSES[proc]["base"], f"deepPan {proc}", PROCESSES[proc]["set"], tmp)
+        filament = preset("filament", FILAMENTS[fil]["base"], FILAMENTS[fil]["name"], FILAMENTS[fil]["set"], tmp)
+        models = [named_copy(src, nm, tmp) for src, nm in items]
+        run(["--load-settings", f"{machine};{process}", "--load-filaments", filament,
+             "--arrange", "1", "--orient", "0", "--outputdir", tmp, "--export-3mf", "project.3mf"] + models, tmp)
+        proj = os.path.join(tmp, "project.3mf")
+        chk = os.path.join(tmp, "check")                          # slice the saved project to check it
+        os.makedirs(chk)
+        res = run(["--slice", "0", "--outputdir", chk, "--export-3mf", "sliced.3mf", proj], chk)
+        z = zipfile.ZipFile(os.path.join(chk, "sliced.3mf"))
+        stats = re.findall(r'<metadata key="name" value="([^"]*)"/>\s*<metadata key="matrix".*?<mesh_stat ([^/]*)/>',
+                           z.read("Metadata/model_settings.config").decode(), re.S)
+        ps = json.loads(z.read("Metadata/project_settings.config"))
+        os.replace(proj, final)
+    print(f"{os.path.relpath(final, HERE)}  [{FILAMENTS[fil]['name']}, {ps['layer_height']} mm layers, "
+          f"{ps['nozzle_temperature'][0]} C, flow {ps['filament_flow_ratio'][0]}, supports {'ON' if ps['enable_support'] == '1' else 'off'}]")
+    for nm, stat in stats:
+        bad = {k: v for k, v in re.findall(r'(\w+)="(\d+)"', stat) if k != "face_count" and v != "0"}
+        print(f"    {nm:20s} mesh {'OK' if not bad else 'repaired by Bambu: ' + str(bad)}")
+    for pl in res["sliced_plates"]:
+        g = sum(f.get("total_used_g", 0) for f in pl["filaments"])
+        sup = pl["feature_type_times"].get("Support", 0) + pl["feature_type_times"].get("Support interface", 0)
+        print(f"    plate {pl['id']}: {pl['total_predication'] / 60:.0f} min, {g:.1f} g, support {sup:.0f} s"
+              f"{'; WARNING ' + pl['warning_message'] if pl['warning_message'] else ''}")
+
+
+def main():
+    batch = sys.argv[1] if len(sys.argv) > 1 else "first_batch"
+    for job in BATCHES[batch]:
+        build_project(batch, *job)
+
+
+if __name__ == "__main__":
+    main()

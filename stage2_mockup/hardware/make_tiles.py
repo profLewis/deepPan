@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
-"""Printable tessellated tiles for the stage 2 cardboard pan: one per pad, hot-glued under it.
+"""Printable tessellated tiles for the stage 2 pan: one per pad, under its printed skin.
 
 Each tile is the pad's groove cell from tiles.json (tessellate.py), built as a light frame:
 
   * RIM     2.4 mm wide, full height, along the groove line round the pad: the glue line.
             Neighbouring tiles are 2 mm apart and never touch (less crosstalk).
-  * HUB     holds the bare piezo disc: a 0.2 mm seat for the brass rim at the cardboard face,
-            a free hole under the ceramic, a notch for the black wire's joint. Gluing the tile
-            down pinches the rim against the cardboard.
-  * SPOKES  hub to rim, stopping 1 mm short of the cardboard so the pad flexes freely.
-  * CAVITY  36 x 13 x 4.4 mm, opening downward, with the piezo_module.scad circuit layout in
-            its ceiling (part troughs, solder wells, signal and GND-bus grooves). Beside the
+  * HUB     holds the bare piezo disc: a 0.2 mm seat for the brass rim at the skin face,
+            a free hole under the ceramic, a notch for the black wire's joint. The magnets pull the
+            skin down, pinching the rim between hub and skin.
+  * SPOKES  hub to rim, stopping 1 mm short of the skin so the pad flexes freely.
+  * CAVITY  36 x 13 x 4.4 mm, opening downward, plain ceiling (a clean bridge). Beside the
             piezo on 22 tiles (wire channel from the ceramic hole to the IN end, strain-relief
             post); under it on C5, C10, I0-I4 (wire hole through the floor). SIG and GND exits
-            in the OUT end wall. Closed by a per-pad lid with the pad name.
+            in the OUT end wall. Closed by a per-pad lid that carries the circuit: the
+            piezo_module.scad layout (part troughs, solder wells, signal and GND-bus grooves) on
+            its top, 2 M2 x 6 self-tappers into bosses beside the cavity.
+  * FIXINGS magnet columns (6 x 2 mm, every ~30 mm of rim plus 2 clamping the piezo) and 2
+            locating pins for the skin; skins for the inner pads from the scan (surface.npz).
 
-Coordinates: z = 0 is the underside (the print bed), z = H the cardboard face. Every part
+Coordinates: z = 0 is the underside (the print bed), z = H the skin face. Every part
 prints flat, underside down, without supports (bridges only).
 
 Disc sizes come from the two lines at the top of piezo_mount.scad.
@@ -50,7 +53,7 @@ GAP_EXTRA = 0.4     # extra shrink per side on top of tessellate.py's 0.6: 2.0 m
 RIM_W = 2.4         # glue land
 SPOKE_W = 2.0
 HUB_W = 2.4         # hub wall round the piezo seat
-RECESS = 1.0        # spokes / cavity box stop this far below the cardboard
+RECESS = 1.0        # spokes / cavity box stop this far below the skin
 SEAT_CLEAR = 0.6    # seat diameter = disc + this
 SEAT_DEPTH = 0.2    # less than the brass (~0.25-0.3), so gluing the tile down pinches the rim
 CERAMIC_CLEAR = 2.0 # hole under the ceramic = ceramic + this (the ceramic must flex freely)
@@ -90,6 +93,20 @@ POST = (-13.0, 0.0, 2.2)                                # strain-relief post bet
 IN_HOLE_U = -16.3                                       # under-tiles: wire hole at the IN end (3.5 mm)
 TOP_GROOVE = (3.2, 2.0)                                 # under-tiles: pocket-to-hole groove in the top face: width, depth
 
+# fixings (PLAN.md, "What holds what"): magnets hold each skin on (gravity helps), 2 pins
+# locate it, the cavity lid hangs underneath so it is screwed (M2 x 6 self-tappers)
+MAG = (6.3, 2.1)        # magnet pocket: diameter, depth (6 x 2 mm N35 discs, superglued)
+MAG_BOSS_R = 4.2        # round column under each tile magnet (the rim is only 2.4 wide)
+MAG_PITCH = 30.0        # one rim magnet about every 30 mm of rim ...
+MAG_MIN = 6             # ... and at least 6, plus 2 clamping the piezo
+PIN = (3.0, 2.0)        # locating pin on the tile top: diameter, height
+PIN_HOLE = (3.4, 2.4)   # its hole in the skin underside: diameter, depth
+PIN_BOSS_R = 3.0
+LID_BOSS = (5.2, 1.7, 6.0)   # lid screw boss: diameter, M2 pilot diameter, pilot depth
+LID_T = 2.0             # lid plate thickness: the circuit layout is sunk up to 0.8 into its top
+SKIN_MIN = 3.0          # skin thickness at its thinnest (a magnet pocket is 2.1 deep)
+SURFACE = os.path.join(HERE, "surface.npz")   # playing surface from scan_surface.py (drum frame)
+
 
 def disc_sizes():
     """[disc, ceramic] diameters for 'large' and 'small' from piezo_mount.scad."""
@@ -128,6 +145,8 @@ def sh_rect(c, w, h, ang):
 
 
 def slab(cs, z0, z1):
+    if cs.is_empty():
+        return Manifold()                      # extruding nothing is an invalid construction
     return cs.extrude(z1 - z0).translate((0, 0, z0))
 
 
@@ -139,6 +158,20 @@ def text_cs(s, size, c, ang=0.0, mirror=True):
     mid = (allp.min(0) + allp.max(0)) / 2
     polys = [(p - mid) * ([-1, 1] if mirror else [1, 1]) for p in polys]
     return CrossSection([p.tolist() for p in polys], FillRule.EvenOdd).rotate(ang).translate(tuple(c))
+
+
+def seen_from_above(t):
+    """tiles.json is in plan coordinates (x, z) of the drum frame. That frame is right-handed
+    with y up, so (x, z) drawn with z up is the drum seen from BELOW. Parts print face up, so
+    every outline is mapped to the view from above, (x, -z); without this every part is a
+    mirror image of its pad."""
+    t = dict(t)
+    t["polygon"] = [[x, -z] for x, z in t["polygon"]]
+    t["piezo"] = [t["piezo"][0], -t["piezo"][1]]
+    p = dict(t["pose"])
+    p["y"], p["angle"] = -p["y"], -p["angle"]
+    t["pose"] = p
+    return t
 
 
 def to_trimesh(m):
@@ -206,7 +239,7 @@ def plan_tile(t, sizes):
         wire_path = [pz, to_pan(-CAV[0] / 2 - CAV_WALL - WIRE[0], 0), to_pan(-CAV[0] / 2 + 1.0, 0)]
     else:
         # wires leave the ceramic pocket along a groove in the top face (covered by the
-        # cardboard) and drop through a hole at the IN end, beside the strain-relief post
+        # skin) and drop through a hole at the IN end, beside the strain-relief post
         slot = to_pan(IN_HOLE_U, 0)
         wire_path = None
     # label tab: against the hub, away from the cavity, clear of the wire channel
@@ -234,22 +267,112 @@ def plan_tile(t, sizes):
     jdir = jdir / np.hypot(*jdir)
     if np.hypot(*(pz - pad_c)) > 0.01:
         warn.append(f"disc {np.hypot(*(pz - pad_c)):.1f} mm off centre")
-    return dict(size=size, disc_d=disc_d, ceramic_d=ceramic_d, cell=cell, pz=pz, seat_r=seat_r, hole_r=hole_r,
-                hub_r=hub_r, under=under, cav_in=cav_in, cav_out=cav_out, pose=p, ang=ang, to_pan=to_pan,
-                wire_path=wire_path, slot=slot, jdir=jdir, label=label, warn=warn,
-                H=H_UNDER if under else H_BESIDE)
+    L = dict(size=size, disc_d=disc_d, ceramic_d=ceramic_d, cell=cell, pz=pz, seat_r=seat_r, hole_r=hole_r,
+             hub_r=hub_r, under=under, cav_in=cav_in, cav_out=cav_out, pose=p, ang=ang, to_pan=to_pan,
+             wire_path=wire_path, slot=slot, jdir=jdir, label=label, warn=warn,
+             H=H_UNDER if under else H_BESIDE)
+    L["fix"] = plan_fixings(L)
+    return L
 
 
-def circuit_cuts(L):
-    """Part troughs, cap seat and solder wells, sunk up into the cavity ceiling."""
-    tp, ang = L["to_pan"], L["ang"]
-    cuts = None
+def fps(cands, n, min_sep, fixed=()):
+    """Farthest-point picks: up to n of the candidate points, each at least min_sep from the
+    others and from the fixed points, spread as evenly as possible."""
+    cands = np.asarray(cands, float).reshape(-1, 2)
+    chosen = [np.asarray(q, float) for q in fixed]
+    picked = []
+    dmin = np.full(len(cands), np.inf)
+    for q in chosen:
+        dmin = np.minimum(dmin, np.hypot(*(cands - q).T))
+    while len(picked) < n and len(cands):
+        i = int(np.argmax(dmin)) if chosen else 0
+        if dmin[i] < min_sep:
+            break
+        picked.append(cands[i])
+        chosen.append(cands[i])
+        dmin = np.minimum(dmin, np.hypot(*(cands - cands[i]).T))
+    return picked
+
+
+def grid_in(region, step=0.5):
+    from shapely import contains_xy
+    if region.is_empty:
+        return np.zeros((0, 2))
+    b = region.bounds
+    gx, gy = np.meshgrid(np.arange(b[0], b[2] + step, step), np.arange(b[1], b[3] + step, step))
+    G = np.c_[gx.ravel(), gy.ravel()]
+    return G[contains_xy(region, G[:, 0], G[:, 1])]
+
+
+def plan_fixings(L):
+    """Where the lid screws, the piezo-clamp magnets, the rim magnets and the 2 pins go.
+    A magnet pocket needs 0.8 mm of wall to the tile's edge and to the piezo seat; its
+    column is clipped to the outline (it merges with the rim)."""
+    from shapely.geometry import LineString
+    cell, pz, tp = L["cell"], np.asarray(L["pz"]), L["to_pan"]
+    keep = LineString([pz, pz + L["jdir"] * (L["seat_r"] + 0.8)]).buffer(JOINT[0] / 2 + 0.6)
+    if L["wire_path"] is not None:
+        keep = keep.union(LineString(L["wire_path"]).buffer(WIRE[0] / 2 + 0.6))
+    if L["slot"] is not None:
+        keep = keep.union(LineString([pz, L["slot"]]).buffer(TOP_GROOVE[0] / 2 + 0.6)).union(Point(L["slot"]).buffer(2.4))
+    if L["label"] is not None:
+        c, a, lw, lh, _ = L["label"]
+        keep = keep.union(sh_rect(c, lw, lh, a).buffer(0.4))
+    hole = Point(pz).buffer(L["hole_r"] + 0.6)      # ceramic through-hole (beside) or top pocket (under)
+    # lid screw bosses touch the cavity box. Beside tiles: up to the top of the box. Under
+    # tiles: they stop below the ceramic pocket, so they may sit under it.
+    r = LID_BOSS[0] / 2
+    ue, ve = CAV[0] / 2 + CAV_WALL + r - 0.4, CAV[1] / 2 + CAV_WALL + r - 0.4
+    lid_h = (L["H"] - POCKET - 0.6) if L["under"] else (L["H"] - RECESS)
+    lid_keep = keep if L["under"] else keep.union(hole)
+    lid_uv = None
+    for pair in (((-ue, 4.8), (ue, 0.0)), ((-CAV[0] / 4, ve), (CAV[0] / 4, -ve)), ((-CAV[0] / 4, -ve), (CAV[0] / 4, ve)),
+                 ((-ue + 3, ve - 1), (ue - 3, -ve + 1)), ((0, ve), (0, -ve))):
+        circ = [Point(*tp(u, v)).buffer(r) for u, v in pair]
+        if all(cell.buffer(-0.3).contains(c) and not c.intersects(lid_keep) and not c.intersects(L["cav_in"].buffer(0.3))
+               for c in circ):
+            lid_uv = pair
+            break
+    if lid_uv is None:
+        L["warn"].append("no room for the lid screw bosses")
+        lid_uv = ()
+    lid = [np.asarray(tp(u, v)) for u, v in lid_uv]
+    taken = L["cav_out"].buffer(0.4).union(keep).union(hole)
+    for q in lid:
+        taken = taken.union(Point(q).buffer(r + 0.4))
+    pr = MAG[0] / 2 + 0.8                                            # pocket + wall
+    ok_mag = cell.buffer(-pr).difference(Point(pz).buffer(L["seat_r"] + pr)).difference(taken.buffer(MAG_BOSS_R - pr + 0.4))
+    # 2 clamp magnets as close to the seat as allowed, as far apart as possible
+    ring = ok_mag.intersection(Point(pz).buffer(L["seat_r"] + pr + 1.5))
+    clamps = fps(grid_in(ring), 2, 2 * MAG_BOSS_R + 0.8)
+    if len(clamps) < 2:
+        L["warn"].append(f"only {len(clamps)} piezo-clamp magnets fit")
+    # rim magnets: about every MAG_PITCH, at least MAG_MIN, near the edge and spread out
+    band = ok_mag.intersection(cell.exterior.buffer(pr + 3.0))
+    n = max(MAG_MIN, int(np.ceil(cell.exterior.length / MAG_PITCH)))
+    mags = fps(grid_in(band), n, 2 * MAG_BOSS_R + 0.8, fixed=clamps)
+    # 2 locating pins, on their own columns, as far apart as possible
+    taken2 = taken
+    for q in clamps + mags:
+        taken2 = taken2.union(Point(q).buffer(MAG_BOSS_R + 0.4))
+    ok_pin = cell.buffer(-(PIN[0] / 2 + 1.0)).difference(Point(pz).buffer(L["seat_r"] + PIN[0] / 2 + 0.8)).difference(taken2.buffer(PIN_BOSS_R - PIN[0] / 2))
+    pins = fps(grid_in(ok_pin), 2, 10.0)
+    if len(pins) < 2:
+        L["warn"].append("fewer than 2 locating pins")
+    return dict(lid=lid, lid_uv=lid_uv, lid_h=lid_h, clamps=clamps, mags=mags, pins=pins)
+
+
+def circuit_cuts():
+    """Part troughs, cap seat and solder wells, sunk into the lid's top face (cavity frame:
+    u along the cavity, IN end at -u; v across). The lid prints flat, so these are plain
+    recesses; in the cavity ceiling they made holes in a bridge (cantilevers, floating bits)."""
+    top = LID_T
+    cuts = Manifold()
     for (u, v, l, w, sink) in TROUGHS:
-        s = slab(cs_rect(tp(u, v), l, w, ang), CAV_DEPTH - 1, CAV_DEPTH + sink)
-        cuts = s if cuts is None else cuts + s
-    cuts = cuts + slab(cs_circle(tp(CAP[0], CAP[1]), CAP[2] / 2, 48), CAV_DEPTH - 1, CAV_DEPTH + CAP[3])
+        cuts = cuts + slab(cs_rect((u, v), l, w, 0), top - sink, top + 1)
+    cuts = cuts + slab(cs_circle((CAP[0], CAP[1]), CAP[2] / 2, 48), top - CAP[3], top + 1)
     for u, v in WELLS:
-        cuts = cuts + slab(cs_rect(tp(u, v), 3, 3, ang), CAV_DEPTH - 1, CAV_DEPTH + 0.8)
+        cuts = cuts + slab(cs_rect((u, v), 3, 3, 0), top - 0.8, top + 1)
     return cuts
 
 
@@ -268,19 +391,37 @@ def build_tile(t, L):
     hub = cs_circle(pz, L["hub_r"])
     cav_out = cs_poly(L["cav_out"])
     cav_in = cs_poly(L["cav_in"])
-    # rim + spokes + cavity box as one section, closed by +/-0.02 mm so point contacts fuse
-    lower = (rim + ((spokes + hub + cav_out) ^ cell)).offset(0.02, JoinType.Miter).offset(-0.02, JoinType.Miter) ^ cell
-    solid = slab(lower, 0, top) + slab(rim + (hub ^ cell), top, H)   # rim and hub reach the cardboard
+    F = L["fix"]
+    cols = CrossSection()
+    for q in F["mags"] + F["clamps"]:
+        cols = cols + cs_circle(q, MAG_BOSS_R, 48)
+    for q in F["pins"]:
+        cols = cols + cs_circle(q, PIN_BOSS_R, 48)
+    lidb = CrossSection()
+    for q in F["lid"]:
+        lidb = lidb + cs_circle(q, LID_BOSS[0] / 2, 48)
+    # each height band as one section, closed by +/-0.05 mm so features that only touch
+    # (a column grazing a spoke) fuse into one clean outline; the bands overlap in z
+    close = lambda cs: cs.offset(0.05, JoinType.Miter).offset(-0.05, JoinType.Miter) ^ cell
+    lower = close(rim + ((spokes + hub + cav_out + cols + lidb) ^ cell))   # lid bosses: the under-tiles'
+    upper = close(rim + ((hub + cols) ^ cell))                              # ceramic pocket is cut later
+    # one extrusion of the whole footprint, then the lower areas cut down; each cut is grown
+    # into empty space so no cut wall lands exactly on an outer wall (clean mesh for slicers)
+    base = lower
     if L["label"] is not None:
         c, a, lw, lh, _ = L["label"]
-        solid = solid + slab(cs_rect(c, lw, lh, a), 0, LABEL_TAB[2])
-    # piezo: seat for the brass rim at the cardboard face, free hole under the ceramic,
+        base = close(lower + cs_rect(c, lw, lh, a))
+    solid = slab(base, 0, H)
+    if L["label"] is not None:
+        solid = solid - slab((base - lower).offset(0.5, JoinType.Miter) - lower, LABEL_TAB[2], H + 1)
+    solid = solid - slab((lower - upper).offset(0.5, JoinType.Miter) - upper, top, H + 1)   # spokes, box stop short
+    # piezo: seat for the brass rim at the skin face, free hole under the ceramic,
     # notch for the black wire's joint on the rim
     solid = solid - slab(cs_circle(pz, L["seat_r"]), H - SEAT_DEPTH, H + 1)
     jd = L["jdir"]
     solid = solid - slab(cs_seg(pz, pz + jd * (L["seat_r"] + 0.8), JOINT[0]), H - JOINT[1], H + 1)
     # cavity, opening downward
-    solid = solid - slab(cav_in, -1, CAV_DEPTH) - circuit_cuts(L)
+    solid = solid - slab(cav_in, -1, CAV_DEPTH)                       # plain ceiling: one clean bridge
     if L["under"]:
         solid = solid - slab(cs_circle(pz, L["hole_r"]), H - POCKET, H + 1)          # ceramic + joints pocket
         solid = solid - slab(cs_circle(L["slot"], 1.75, 24), -1, H + 1)               # wires down into the cavity
@@ -297,24 +438,84 @@ def build_tile(t, L):
     if L["label"] is not None:
         c, a, _, _, tsize = L["label"]
         solid = solid - slab(text_cs(t["pad"], tsize, c, a), -1, LABEL_DEPTH)
+    for q in F["mags"] + F["clamps"]:
+        solid = solid - slab(cs_circle(q, MAG[0] / 2, 48), H - MAG[1], H + 1)
+    for q in F["pins"]:
+        solid = solid + slab(cs_circle(q, PIN[0] / 2, 32), H - 0.01, H + PIN[1])
+    for q in F["lid"]:
+        solid = solid - slab(cs_circle(q, LID_BOSS[1] / 2, 24), -1, min(LID_BOSS[2], F["lid_h"] - 0.6))
     return solid
 
 
-def build_lid(pad=None):
-    """Cavity lid: a plate over the cavity mouth with a lip along the long sides (the
-    ends stay open for the wires), pad name engraved outside. Push in; hot glue if loose."""
+def build_lid(pad, L):
+    """Cavity lid and circuit board in one: a plate over the cavity mouth carrying the
+    piezo_module.scad layout (part troughs, solder wells, signal and GND-bus grooves) on
+    its top, ears for 2 M2 x 6 self-tappers into the tile's lid bosses, pad name engraved
+    underneath. The parts rest on it; unscrew it and the circuit comes out with it.
+    Prints flat, face up, the way it goes on (u along x, v along y, seen from above)."""
     w, h = CAV
-    plate = slab(CrossSection.square((w + 2 * CAV_WALL, h + 2 * CAV_WALL), True), 0, 1.0)
-    lip = CrossSection()
-    for s in (-1, 1):
-        lip = lip + cs_rect((0, s * (h / 2 - 0.2 - 0.5)), w - 10, 1.0, 0)
-    m = plate + slab(lip, 1.0, 2.6)
-    if pad:
-        m = m - slab(text_cs(pad, 6, (0, 0), mirror=True), -1, 0.5)
+    shape = CrossSection.square((w + 2 * CAV_WALL, h + 2 * CAV_WALL), True)
+    for uv in L["fix"]["lid_uv"]:
+        shape = shape + cs_circle(uv, LID_BOSS[0] / 2 + 0.8, 48)
+    shape = shape.hull()
+    m = slab(shape, 0, LID_T) - circuit_cuts()
+    m = m - slab(cs_circle(POST[:2], POST[2] / 2 + 0.3, 24), LID_T - 0.6, LID_T + 1)   # strain-relief post seats here
+    for uv in L["fix"]["lid_uv"]:
+        m = m - slab(cs_circle(uv, 1.2, 24), -1, LID_T + 1)            # M2 clearance
+    m = m - slab(text_cs(pad, 5, (0, 0), mirror=True), -1, 0.5)
     return m
 
 
-def print_pose(m):
+def build_skin(t, L, surf):
+    """The pad's skin: flat underside on the tile (magnet pockets, pin holes, pad name), top
+    shaped like the drum's playing surface relative to the pad's best-fit plane (the frame
+    takes the tilt), SKIN_MIN at its thinnest. Prints underside down: no supports.
+    Uses the plan outline, so it is only right for near-flat pads (inner ring, tilt < 5 deg);
+    central and outer skins wait for the outlines on the true surface (P2)."""
+    from scipy.interpolate import RegularGridInterpolator
+    x, z, Y = surf
+    f = RegularGridInterpolator((z, x), Y, bounds_error=False, fill_value=np.nan)
+    s = lambda P: f(np.c_[-P[:, 1], P[:, 0]])                       # seen from above: (X, Y) = (x, -z)
+    cell = L["cell"]
+    bx = cell.bounds
+    gx, gy = np.meshgrid(np.arange(bx[0], bx[2], 0.5), np.arange(bx[1], bx[3], 0.5))
+    G = np.c_[gx.ravel(), gy.ravel()]
+    from shapely import contains_xy
+    G = G[contains_xy(cell, G[:, 0], G[:, 1])]
+    sg = s(G)
+    ok = ~np.isnan(sg)
+    A = np.c_[G[ok], np.ones(ok.sum())]
+    coef, *_ = np.linalg.lstsq(A, sg[ok], rcond=None)
+    rel = sg[ok] - A @ coef
+    lo = rel.min()
+    tilt = np.degrees(np.arctan(np.hypot(coef[0], coef[1])))
+
+    def height(P):
+        h = s(P) - (np.c_[P, np.ones(len(P))] @ coef) - lo
+        h = np.where(np.isnan(h), 0.0, np.clip(h, 0, None))
+        return SKIN_MIN + h
+
+    m = slab(cs_poly(cell), 0, 1).refine_to_length(0.8)
+    m = m.warp_batch(lambda V: np.c_[V[:, 0], V[:, 1], V[:, 2] * height(V[:, :2])])
+    F = L["fix"]
+    for q in F["mags"] + F["clamps"]:
+        m = m - slab(cs_circle(q, MAG[0] / 2, 48), -1, MAG[1])
+    for q in F["pins"]:
+        m = m - slab(cs_circle(q, PIN_HOLE[0] / 2, 32), -1, PIN_HOLE[1])
+    if L["label"] is not None:
+        c, a, _, _, tsize = L["label"]
+        m = m - slab(text_cs(t["pad"], tsize, c, a, mirror=True), -1, 0.4)
+    return m, tilt, rel.max() - lo
+
+
+def print_pose_keep(m, ang):
+    """Rotate by the tile's print angle (so skin and tile come out the same way round), centre on the bed."""
+    m2 = m.rotate((0, 0, ang))
+    lo, hi = np.array(m2.bounding_box()[:3]), np.array(m2.bounding_box()[3:])
+    return m2.translate(tuple(-(lo + hi) / 2 * np.array([1, 1, 0]) - np.array([0, 0, lo[2]]))), hi - lo
+
+
+def print_pose(m, with_angle=False):
     """Rotate about z so the footprint's long side runs along x, centre on the bed."""
     mt = to_trimesh(m)
     mrr = MultiPoint(mt.vertices[:, :2]).minimum_rotated_rectangle
@@ -326,7 +527,7 @@ def print_pose(m):
     m2 = m.rotate((0, 0, ang))
     lo, hi = np.array(m2.bounding_box()[:3]), np.array(m2.bounding_box()[3:])
     m2 = m2.translate(tuple(-(lo + hi) / 2 * np.array([1, 1, 0]) - np.array([0, 0, lo[2]])))
-    return m2, hi - lo
+    return (m2, hi - lo, ang) if with_angle else (m2, hi - lo)
 
 
 # ---------------- renders ----------------
@@ -380,7 +581,7 @@ def section_polys(m, z):
 
 
 def render_sections(tiles, plans, pads, path):
-    """Horizontal sections through sample tiles: what is solid at the cardboard face,
+    """Horizontal sections through sample tiles: what is solid at the skin face,
     at the cavity ceiling (part troughs) and near the underside (wire paths)."""
     from matplotlib.patches import PathPatch
     from matplotlib.path import Path as MPath
@@ -430,9 +631,15 @@ def render_sections(tiles, plans, pads, path):
 
 def main():
     only = [a for a in sys.argv[1:] if not a.startswith("-")]
-    tiles = json.load(open(os.path.join(HERE, "tiles.json")))
+    tiles = [seen_from_above(t) for t in json.load(open(os.path.join(HERE, "tiles.json")))]
     sizes = disc_sizes()
     os.makedirs(os.path.join(OUT, "lids"), exist_ok=True)
+    os.makedirs(os.path.join(OUT, "skins"), exist_ok=True)
+    surf = None
+    if os.path.exists(SURFACE):
+        d = np.load(SURFACE)
+        surf = (d["x"], d["z"], d["y"])
+    fix_rows = []
     plans = {t["pad"]: plan_tile(t, sizes) for t in tiles}
     print(f"discs: large {sizes['large'][0]} mm, small {sizes['small'][0]} mm (from piezo_mount.scad)")
     print(f"{'pad':4s} {'disc':4s} {'cavity':6s} {'H':>4s} {'print L x W':>13s} {'cm3':>5s} {'g PLA':>6s}  notes")
@@ -442,7 +649,7 @@ def main():
             continue
         L = plans[t["pad"]]
         m = build_tile(t, L)
-        m, dims = print_pose(m)
+        m, dims, m_angle = print_pose(m, with_angle=True)
         vol = m.volume() / 1000
         tot_v += vol
         to_trimesh(m).export(os.path.join(OUT, f"tile_{t['pad']}.3mf"))
@@ -450,8 +657,16 @@ def main():
         if max(dims[:2]) > BED:
             notes.append("TOO BIG FOR THE BED")
         print(f"{t['pad']:4s} {L['disc_d']:4.0f} {'under' if L['under'] else 'beside':6s} {L['H']:4.1f} {dims[0]:6.0f} x {dims[1]:4.0f} {vol:5.1f} {vol * PLA_DENSITY:6.1f}  {'; '.join(notes)}")
-        to_trimesh(build_lid(t["pad"])).export(os.path.join(OUT, "lids", f"lid_{t['pad']}.3mf"))
+        to_trimesh(build_lid(t["pad"], L)).export(os.path.join(OUT, "lids", f"lid_{t['pad']}.3mf"))
+        F = L["fix"]
+        fix_rows.append(f"{t['pad']:4s} rim magnets {len(F['mags']):2d}  clamp {len(F['clamps'])}  pins {len(F['pins'])}  lid screws {len(F['lid'])}")
+        if t["ring"] == "inner" and os.path.exists(SURFACE):
+            sk, tilt, relief = build_skin(t, L, surf)
+            sk, _ = print_pose_keep(sk, m_angle)
+            to_trimesh(sk).export(os.path.join(OUT, "skins", f"skin_{t['pad']}.3mf"))
+            fix_rows[-1] += f"  skin: plane tilt {tilt:.1f} deg, {SKIN_MIN:.1f}-{SKIN_MIN + relief:.1f} mm thick"
     print(f"total {tot_v:.0f} cm3 = {tot_v * PLA_DENSITY:.0f} g solid PLA (foaming PLA: roughly half)")
+    print("\n".join(fix_rows))
     if not only:
         render_layout(tiles, plans, os.path.join(HERE, "renders", "tiles_layout.png"))
         render_sections(tiles, plans, ["C0", "I0"], os.path.join(HERE, "renders", "tile_sections.png"))
