@@ -34,25 +34,30 @@ The cells follow the groove areas of the drum (`groove_cells.py` segments `docs/
 
 ### Printable tiles (`make_tiles.py`)
 
-`python make_tiles.py` turns `tiles.json` into one printable tile per pad: `print/tiles/tile_<pad>.3mf` (29) plus one shared cavity lid, `tile_lid.3mf` (print 29). The tiles are **hot-glued** under the cardboard, so there are no bolts or clamp rings.
+`python make_tiles.py` turns `tiles.json` into one printable tile per pad, `print/tiles/tile_<pad>.3mf` (29), and a lid for each, `print/tiles/lids/lid_<pad>.3mf`. The tiles are **hot-glued** under the cardboard, so there are no bolts.
 
 ![tiles layout](renders/tiles_layout.png)
 
-| Outer tile O3 (cavity beside the piezo) | Central tile C5 (cavity under it) |
-| --- | --- |
-| ![O3](renders/tile_O3_3d.png) | ![C5](renders/tile_C5_3d.png) |
+Sections through two tiles, seen from above. C0 has the cavity beside the piezo; I0 has it under the piezo:
 
-- **The rim (2.4 mm) is the only part that touches the cardboard.** It follows the groove line round the pad. Run hot glue along it. The hub, spokes and cavity stop 1 mm short, so each pad's cardboard flexes freely inside its rim.
-- **Tiles are 2 mm apart and never touch**, so a hit isn't carried into the next pad's tile (less crosstalk). Don't glue tiles to each other.
-- **The piezo is glued brass side up straight onto the cardboard** (a dab of hot glue or thin double-sided tape) at the pad centre. The tile's hub is a clearance ring round it (disc + 2 mm), so it locates the tile but doesn't touch the disc. Fix the piezo first, then drop the tile over it.
-- **Circuit cavity** (36 × 13 × 4.4 mm, the same parts as the box module): opens downward, with a wire notch in each end wall. On 22 tiles it's beside the piezo, and the leads drop out of the hub and into the near notch. On C5, C10 and I0–I4 it's under the piezo, below a 1 mm floor with a 5 mm wire hole. Solder the parts dead-bug style, then push the lid in (a dot of hot glue if it's loose).
-- **Label:** the pad name is engraved in a tab on the underside, readable from below. I1, I2 and I4 have no room for a tab, so their name is engraved in the cavity ceiling (visible with the lid off).
-- Heights: 6.4 mm (cavity beside), 7.4 mm (cavity under). Outer tiles are about 130 × 125 mm, one per plate or nested. Total about 260 cm³: 320 g in solid PLA, roughly half in foaming PLA.
-- Disc sizes come from the two lines at the top of `piezo_mount.scad`: 27 mm (outer and central pads) and 20 mm (inner pads). If you change them, re-run. The script warns if a hole or cavity then cuts into a rim.
+![tile sections](renders/tile_sections.png)
+
+- **The piezo sits in the hub.** A seat 0.2 mm deep (disc + 0.6 mm) at the cardboard face locates the brass rim. A hole under the ceramic (ceramic + 2 mm) leaves it free to flex, and a notch takes the black wire's solder joint on the rim. Gluing the tile down pinches the rim between the hub and the cardboard. A dab of glue on the rim holds the disc in place while you assemble.
+- **The rim (2.4 mm) and the hub are the only parts that touch the cardboard.** Run hot glue along the rim; it follows the groove line round the pad. The spokes and the cavity box stop 1 mm short, so the pad's cardboard flexes freely.
+- **Tiles are 2 mm apart and never touch**, so a hit isn't carried into the next pad's tile. Don't glue tiles to each other.
+- **The circuit cavity** (36 × 13 × 4.4 mm) opens downward. Its ceiling has the same layout as `piezo_module.scad`: troughs for R1 (1k), D1 (1N4148), Z1 (1N4728) and R2 (1M), a seat for C1 (10 nF), 3 mm solder wells at every joint, a signal-row lead groove and a GND bus groove for a bare tinned wire. Turn the tile over, lay the parts in, solder, then push the lid in.
+- **Wires in:**
+  - Cavity beside the piezo (22 tiles): the leads drop out of the ceramic hole and run in a channel (3.2 mm wide, open on the underside) to the cavity's IN end, splitting round a strain-relief post: red to the signal row, black to the GND bus.
+  - Cavity under the piezo (C5, C10, I0–I4): the leads go straight down through a 3.5 mm hole in the floor, placed clear of the parts.
+- **Wires out:** two exits in the OUT end wall, one on the signal row (SIG to the mux) and a wider one on the bus row (GND in and GND-OUT, daisy-chained). They're slots open on the underside, so you lay the wires in; the lid closes them into holes.
+- **Labels:** each lid has the pad name engraved, readable from below. Tiles with room also have a name tab on the underside.
+- Heights: 7.0 mm (cavity beside), 8.0 mm (cavity under). Outer tiles are about 130 × 125 mm, one per plate or nested. Total about 330 cm³: 410 g in solid PLA, roughly half in foaming PLA.
+- Disc sizes come from the two lines at the top of `piezo_mount.scad`. Each tile takes the **27 mm disc wherever its seat fits** (at least 1 mm inside the rim, moved up to 4 mm off the pad centre if that helps), otherwise the 20 mm: 27 pads take 27 mm discs (I1 is 2.1 mm off centre); I2 and I4 take 20 mm discs (I4 1.1 mm off centre). The script warns if a seat or cavity then cuts into a rim.
+- **Flat, for the cardboard mock-up.** The tile outlines are the drum's pad layout seen from above, projected onto a plane. For the printed bowl (stage 3), the same outlines would get a top face shaped to the bowl's underside from the stage 3 surface data. That's not done yet.
 
 **Material: foaming PLA (LW-PLA, Bambu PLA Aero) is the better choice here.** It's lighter and absorbs more vibration than solid PLA, so less of a hit travels through the tile. Use its own filament profile (Bambu's "PLA Aero" system preset sets the foaming temperature and reduced flow), at 0.2 mm layers, without supports, with the open side down on the plate, exactly as exported. The engraved labels come out rougher but stay readable. Hot glue sticks well to it; a low-temperature gun is kinder to thin parts.
 
-**Test first:** print O3 and I1, glue them under scrap cardboard with a piezo, and tap: check the signal and how much a tap on one tile shows on the other before printing the rest.
+**Test first:** print O3, its neighbour C3 and I1 (with their lids). Glue them under scrap cardboard with their piezos, build one circuit, and tap: check the signal, and how much a tap on O3 shows on C3, before printing the rest.
 
 ## Piezo mount for bare discs (`piezo_mount.scad`)
 

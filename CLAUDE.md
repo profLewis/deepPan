@@ -29,9 +29,10 @@ An electronic tenor steel pan, built in three prototype stages. This file hands 
 
 ## Status (3 Dec 2026)
 
+- Filament in hand: PLA, ePLA-LW, PLA-CF (needs a hardened nozzle, not yet fitted), TPU, Flex TPU Air, flex TPU.
 - Hardware in hand: 1 XIAO nRF52840 Sense, 2 × E-flite 150 mAh 1S LiPo (PH 1.25 plug, 3C maximum charge), PP458 sticks, polyimide tape, SPDT slide switches, Wilson overgrip. A 3-pack of XIAO Sense boards is due on 13 Dec. Also in hand: 2 × Pico 2, a DFPlayer Mini, 9 bare piezo discs in two sizes (6 large, 3 small; exact diameters still to measure) and 6 eBay piezo shock modules.
 - Stage 2 input protection: a 1N4728 (3.3 V) zener per pad, from the input node (after the 1 kΩ, **before** the rectifier diode) to GND. The owner has a 1N4728–1N4737 kit. Don't move the zener onto the hold capacitor: its leakage would drain it.
-- To buy for stage 2: per pad 1 kΩ, 1 MΩ, 10 nF and a small signal diode (peak-hold); 20 more piezos for all 29 pads.
+- To buy for stage 2: per pad 1 kΩ, 1 MΩ, 10 nF and a small signal diode (peak-hold); **21 more 27 mm piezo discs** (27 pads take 27 mm, I2 and I4 take 20 mm; you have 6 × 27 mm and 3 × 20 mm).
 - Branch `active-sticks` (the reorganisation and all stage 1 and 2 material) was merged into `main` on 3 Dec 2026.
 - The owner will solder the LiPo to the XIAO's underside BAT+/BAT− pads, with the switch in the + lead.
 
@@ -52,6 +53,8 @@ An electronic tenor steel pan, built in three prototype stages. This file hands 
 - Tessellation (groove cells): 22 tiles have the cavity beside the piezo, 7 (C5, C10, I0–I4) under it.
 
 ## Next steps
+
+0. **Stage 2 revised (4 Dec 2026): no cardboard.** Follow `stage2_mockup/PLAN.md`: each pad is a printed PLA skin (curved playing face, flat underside) on a flat sensor tile, on a frame made only of flat parts, so nothing needs supports. Steps P1–P7. The flat tiles in `stage2_mockup/hardware/make_tiles.py` are the tile design; only their outlines change (true-surface cells). Materials: skins and frame in plain PLA (PLA-CF later, needs a hardened nozzle, not yet fitted), tiles and lids in ePLA-LW, isolating pads in Flex TPU Air. Decided 4 Dec: the stack, 2 mm PLA skins. The scan is gitignored: copy it from `~/Documents/retirement/3D printing /tenor-steel-pan-1/Tenor Pan only.obj` into `stage3_printed_pan/data/`.
 
 1. **M1:** flash `stage1_sticks/firmware/m1_imu_stream/m1_imu_stream.ino` (Arduino IDE, "Seeed nRF52 Boards" core, not mbed; board "Seeed XIAO nRF52840 Sense"), then run `python stage1_sticks/host/m1_log.py`. Pass mark: no dropped samples over 60 s. The sketch hasn't run on hardware yet. If the LED stays solid red, the IMU wasn't found: check the board really is a Sense and that the IMU bus is `Wire1`.
 2. Add M3b to the plan: a sketch that records a short microphone window plus IMU data around each hit, and an analysis script.

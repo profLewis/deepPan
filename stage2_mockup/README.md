@@ -1,5 +1,7 @@
 # Stage 2: sensed cardboard mock-up
 
+> **Revised 4 Dec 2026: no cardboard.** Each pad is now a printed skin, curved to the drum scan, on a flat sensor tile, held by a printed frame. Every part prints without supports and carries over into the full model. See [PLAN.md](PLAN.md). The cardboard build sheet below is kept for reference.
+
 Part of [deepPan](../README.md). References in brackets point to [REFERENCES.md](../REFERENCES.md). Stage 2 adds a hit sensor under each pad of the [stage 1](../stage1_sticks/) cardboard mock-up, then learns to combine the drum's signals with the active sticks' IMU. The full reasoning is in the [stage 1 plan](../stage1_sticks/README.md#looking-ahead-risks-and-open-questions). This page is the build sheet.
 
 ![Phase 2 multiplexer wiring](../stage1_sticks/docs/figs/12_phase2_wiring.png)
