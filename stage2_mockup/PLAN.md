@@ -45,7 +45,7 @@ The tilt is taken up by the frame. The curve is in the skin's top only, so the t
 | Part | On the bed | Prints upward | Downward-facing surfaces | Supports |
 | --- | --- | --- | --- | --- |
 | **Pad skin** | Flat underside | Curved playing face, the last layers | None | **None** |
-| **Tile** | Open underside (rim, spokes, cavity mouth, label tab) | Flat top: rim and hub at the skin plane | Cavity ceiling (13 mm bridge), wire-groove and joint-notch tops (≤ 6 mm) | **None** (bridges only) |
+| **Tile** | **Skin face** (flat: rim, hub, spokes, piezo seat, magnet pockets, dowel holes) | Cavity opens upward; its ceiling is now a floor | Pocket tops only: magnets and joint notch (≤ 8 mm); under-tiles also one round bridge over the ceramic pocket (≈ 23 mm) | **None** (bridges only) |
 | **Lid** | Name face (lettering on the bed) | Lip | None | **None** |
 | **Frame ribs** | Lying on one face (a flat profile) | Thickness | None | **None** |
 | **Frame ring arcs** | Flat | Thickness | Slots are vertical | **None** |
@@ -61,7 +61,7 @@ Notes on the pad skins, where the print quality shows:
 - **Size.** The outer skins are about 130 × 160 mm and fit the P1S bed one at a time. Turn each one so the long side lies diagonally if needed; the script checks the fit.
 - **Rejected alternatives.** A constant-thickness curved skin needs supports either way up: face up, the dome's hollow underside overhangs at 15–20°; face down, the convex face rocks and gets support marks. The flat-bottomed skin avoids both.
 
-Notes on the tiles: unchanged from the flat design, so they print exactly as now. They're open side down, with no part of the curve in them. The cavity ceiling bridge (13 mm) is the longest span. If foaming PLA sags there, add a 0.4 mm sacrificial layer or set bridge flow to 0.8.
+Notes on the tiles: **they print flipped, skin face on the bed, cavity opening upward** (changed 4 Dec, after the first ePLA-LW tile, I3, printed open side down and its 13 mm cavity-ceiling bridge sagged into loose strands: foaming PLA can't bridge). To allow it, the spokes and cavity box now run full height to the skin face (the stiff PLA skin doesn't need the 1 mm relief), the locating pins became dowel holes, and the underside label tab is gone (the lid carries the name). Beside-tiles are 6.0 mm tall (was 7.0). Left over: the piezo seat is a 0.2 mm recess in the bed face (check it comes out), and the 7 under-tiles (C5, C10, I0–I4) bridge about 23 mm over the ceramic pocket, so print those in plain PLA if foaming PLA sags there.
 
 Notes on the frame:
 
@@ -80,7 +80,7 @@ Notes on the frame:
 ```
 
 **Skin to tile.**
-- **Location:** 2 pins (3 mm, spaced unevenly so a skin fits its own tile one way round) stand on top of the tile's rim and fit blind holes in the skin's flat underside. Both print without support: the pins grow up from the tile's top face, and the holes are in the skin's bed face.
+- **Location:** 2 loose **3 × 6 mm dowels** (spaced unevenly so a skin fits its own tile one way round): press fit in 3.2 × 4 mm holes in the tile's top face, slip fit in 3.4 × 2.4 mm holes in the skin's flat underside. Both sets of holes are in bed faces, so nothing needs support. Steel dowel pins, or printed 3 × 6 mm pins.
 - **Holding: magnets** (decided 4 Dec). 6 × 2 mm N35 disc magnets in matching pockets in the tile and in the skin:
   - **Spacing:** one pair about every 30 mm around the rim, at least 6 per pad: 6 on the inner pads, 7–10 on the central pads, about 13–16 on the outer pads (after P2 trims them).
   - **Clamping the piezo:** plus **2 pairs beside the piezo seat**, in the hub, so the skin is pulled down onto the disc's brass rim and the piezo stays clamped.
@@ -148,6 +148,7 @@ Print notes:
 | Hanging sleeve | 2 | Stainless steel (A2) plain round spacer for M6: **6.4 mm bore, 10 mm OD, 10 mm long** | Accu (accu.co.uk), or Amazon UK or eBay: search "M6 stainless steel round spacer 10mm OD 10mm long" (usually packs of 10) | Pressed into the wall bosses and set with Araldite. Sized from the scan: the real pan's holes are 6.5 mm, so the hook rod is about 6 mm, and a 6.4 mm bore matches. If your stand's hooks turn out thicker, use M8 (8.4 mm bore, 12–13 mm OD) and the boss hole grows to match. |
 | *or* flanged bush | 2 | Sintered bronze (oilite) flanged bush: 6 mm bore × 10 mm OD × 10 mm long, 14 mm flange | Accu, or Amazon UK: "oilite flanged bush 6x10x10" | Alternative to the spacer. The flange sits on the outside of the wall, so the hook can't pull it through. |
 | Disc magnets | **about 700** (4 × 200) | 6 × 2 mm N35 neodymium discs | Amazon UK, or first4magnets.com (cheaper in bulk) | About 320 pairs: one every 30 mm round each rim plus 2 per piezo, with spares. Final count after P2 trims the outer pads. Superglue to set them. |
+| Locating dowels | 58 (+ spares) | 3 × 6 mm dowel pins, steel (or printed) | Accu, or Amazon UK: "3mm x 6mm dowel pins" | 2 per pad, skin to tile |
 | Lid screws | about 70 | M2 × 6 self-tapping (pan head, for plastic) | Accu, or Amazon UK: "M2 x 6 self tapping screws" | 2 per cavity lid, plus spares |
 | Glue | 1 each | Araldite (2-part epoxy); CA (superglue) or contact adhesive for TPU | Any hardware shop | Epoxy for the sleeves; CA or contact adhesive for the TPU pads and magnets |
 | Wall and bottom screws | about 40 | M3 × 10 countersunk, plus heat-set inserts M3 × 5 | Accu, or Amazon UK | Wall-segment joints, ribs into the wall, bottom plate. Final counts in P5. |

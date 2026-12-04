@@ -8,18 +8,21 @@ Each tile is the pad's groove cell from tiles.json (tessellate.py), built as a l
   * HUB     holds the bare piezo disc: a 0.2 mm seat for the brass rim at the skin face,
             a free hole under the ceramic, a notch for the black wire's joint. The magnets pull the
             skin down, pinching the rim between hub and skin.
-  * SPOKES  hub to rim, stopping 1 mm short of the skin so the pad flexes freely.
-  * CAVITY  36 x 13 x 4.4 mm, opening downward, plain ceiling (a clean bridge). Beside the
+  * SPOKES  hub to rim, full height (the stiff PLA skin doesn't need a relief gap).
+  * CAVITY  36 x 13 x 4.4 mm, opening downward in use, plain ceiling. Beside the
             piezo on 22 tiles (wire channel from the ceramic hole to the IN end, strain-relief
             post); under it on C5, C10, I0-I4 (wire hole through the floor). SIG and GND exits
             in the OUT end wall. Closed by a per-pad lid that carries the circuit: the
             piezo_module.scad layout (part troughs, solder wells, signal and GND-bus grooves) on
             its top, 2 M2 x 6 self-tappers into bosses beside the cavity.
   * FIXINGS magnet columns (6 x 2 mm, every ~30 mm of rim plus 2 clamping the piezo) and 2
-            locating pins for the skin; skins for the inner pads from the scan (surface.npz).
+            dowel holes that locate the skin (loose 3 x 6 mm dowels); skins for the inner pads from the scan (surface.npz).
 
-Coordinates: z = 0 is the underside (the print bed), z = H the skin face. Every part
-prints flat, underside down, without supports (bridges only).
+Coordinates: z = 0 is the underside, z = H the skin face. Tiles PRINT FLIPPED, skin face
+on the bed and the cavity opening upward (4 Dec: the first ePLA-LW tile printed underside
+down and its 13 mm cavity-ceiling bridge sagged). Then nothing in a beside-tile is a
+bridge; the under-tiles (C5, C10, I0-I4) keep one round bridge over the ceramic pocket.
+No supports anywhere.
 
 Disc sizes come from the two lines at the top of piezo_mount.scad.
 
@@ -53,7 +56,7 @@ GAP_EXTRA = 0.4     # extra shrink per side on top of tessellate.py's 0.6: 2.0 m
 RIM_W = 2.4         # glue land
 SPOKE_W = 2.0
 HUB_W = 2.4         # hub wall round the piezo seat
-RECESS = 1.0        # spokes / cavity box stop this far below the skin
+RECESS = 0.0        # spokes / cavity box stop this far below the skin (0: full height, so the tile prints skin face down)
 SEAT_CLEAR = 0.6    # seat diameter = disc + this
 SEAT_DEPTH = 0.2    # less than the brass (~0.25-0.3), so gluing the tile down pinches the rim
 CERAMIC_CLEAR = 2.0 # hole under the ceramic = ceramic + this (the ceramic must flex freely)
@@ -72,8 +75,8 @@ LABEL_DEPTH = 0.6
 BED = 250.0         # P1S bed 256 mm, less a margin
 PLA_DENSITY = 1.24  # g/cm3 (solid PLA); foaming PLA prints at roughly half that
 
-H_BESIDE = RECESS + CEIL + CAV_DEPTH                     # 7.0
-H_UNDER = POCKET + CEIL + CAV_DEPTH                      # 8.0
+H_BESIDE = RECESS + CEIL + CAV_DEPTH                     # 6.0
+H_UNDER = POCKET + CEIL + CAV_DEPTH                      # 8.0 (unchanged)
 
 # Circuit layout in the cavity's own frame (u along it, IN end at -u; v across), copied
 # from piezo_module.scad: signal row v=+4.5, GND bus v=-4.5.
@@ -99,8 +102,9 @@ MAG = (6.3, 2.1)        # magnet pocket: diameter, depth (6 x 2 mm N35 discs, su
 MAG_BOSS_R = 4.2        # round column under each tile magnet (the rim is only 2.4 wide)
 MAG_PITCH = 30.0        # one rim magnet about every 30 mm of rim ...
 MAG_MIN = 6             # ... and at least 6, plus 2 clamping the piezo
-PIN = (3.0, 2.0)        # locating pin on the tile top: diameter, height
-PIN_HOLE = (3.4, 2.4)   # its hole in the skin underside: diameter, depth
+DOWEL_HOLE = (3.2, 4.0) # dowel hole in the tile top: diameter (press fit on a 3 mm dowel), depth
+PIN = (3.0, 6.0)        # the loose locating dowel: diameter, length (steel, or printed)
+PIN_HOLE = (3.4, 2.4)   # its hole in the skin underside: diameter (slip fit), depth
 PIN_BOSS_R = 3.0
 LID_BOSS = (5.2, 1.7, 6.0)   # lid screw boss: diameter, M2 pilot diameter, pilot depth
 LID_T = 2.0             # lid plate thickness: the circuit layout is sunk up to 0.8 into its top
@@ -408,13 +412,11 @@ def build_tile(t, L):
     # one extrusion of the whole footprint, then the lower areas cut down; each cut is grown
     # into empty space so no cut wall lands exactly on an outer wall (clean mesh for slicers)
     base = lower
-    if L["label"] is not None:
-        c, a, lw, lh, _ = L["label"]
-        base = close(lower + cs_rect(c, lw, lh, a))
+    # no label tab: printed skin face down it would be a flange hanging in the air (the lid
+    # carries the pad name)
     solid = slab(base, 0, H)
-    if L["label"] is not None:
-        solid = solid - slab((base - lower).offset(0.5, JoinType.Miter) - lower, LABEL_TAB[2], H + 1)
-    solid = solid - slab((lower - upper).offset(0.5, JoinType.Miter) - upper, top, H + 1)   # spokes, box stop short
+    if RECESS > 0:
+        solid = solid - slab((lower - upper).offset(0.5, JoinType.Miter) - upper, top, H + 1)   # spokes, box stop short
     # piezo: seat for the brass rim at the skin face, free hole under the ceramic,
     # notch for the black wire's joint on the rim
     solid = solid - slab(cs_circle(pz, L["seat_r"]), H - SEAT_DEPTH, H + 1)
@@ -435,13 +437,10 @@ def build_tile(t, L):
     # output end: SIG notch on the signal row, GND / GND-OUT notch on the bus row
     for v, w in ((SIG_V, WIRE[0]), (GND_V, WIRE[0] + 1.0)):
         solid = solid - slab(cs_rect(tp(CAV[0] / 2 + CAV_WALL / 2, v), CAV_WALL + 2, w, ang), -1, WIRE[1])
-    if L["label"] is not None:
-        c, a, _, _, tsize = L["label"]
-        solid = solid - slab(text_cs(t["pad"], tsize, c, a), -1, LABEL_DEPTH)
     for q in F["mags"] + F["clamps"]:
         solid = solid - slab(cs_circle(q, MAG[0] / 2, 48), H - MAG[1], H + 1)
     for q in F["pins"]:
-        solid = solid + slab(cs_circle(q, PIN[0] / 2, 32), H - 0.01, H + PIN[1])
+        solid = solid - slab(cs_circle(q, DOWEL_HOLE[0] / 2, 32), H - DOWEL_HOLE[1], H + 1)
     for q in F["lid"]:
         solid = solid - slab(cs_circle(q, LID_BOSS[1] / 2, 24), -1, min(LID_BOSS[2], F["lid_h"] - 0.6))
     return solid
@@ -648,7 +647,7 @@ def main():
         if only and t["pad"] not in only:
             continue
         L = plans[t["pad"]]
-        m = build_tile(t, L)
+        m = build_tile(t, L).rotate((180, 0, 0))        # skin face down on the bed, cavity up
         m, dims, m_angle = print_pose(m, with_angle=True)
         vol = m.volume() / 1000
         tot_v += vol

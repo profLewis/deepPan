@@ -43,15 +43,15 @@ Sections through two tiles, seen from above. C0 has the cavity beside the piezo;
 ![tile sections](renders/tile_sections.png)
 
 - **The piezo sits in the hub.** A seat 0.2 mm deep (disc + 0.6 mm) at the cardboard face locates the brass rim. A hole under the ceramic (ceramic + 2 mm) leaves it free to flex, and a notch takes the black wire's solder joint on the rim. Gluing the tile down pinches the rim between the hub and the cardboard. A dab of glue on the rim holds the disc in place while you assemble.
-- **The rim (2.4 mm) and the hub are the only parts that touch the cardboard.** Run hot glue along the rim; it follows the groove line round the pad. The spokes and the cavity box stop 1 mm short, so the pad's cardboard flexes freely.
+- **Printed flipped (4 Dec):** the skin face goes on the bed and the cavity opens upward, so the cavity has no bridge (the first ePLA-LW tile, printed the other way, sagged there). The spokes and cavity box therefore run full height to the skin face, and the skin is located by 2 loose 3 × 6 mm dowels in holes, not printed pins.
 - **Tiles are 2 mm apart and never touch**, so a hit isn't carried into the next pad's tile. Don't glue tiles to each other.
 - **The circuit cavity** (36 × 13 × 4.4 mm) opens downward. Its ceiling has the same layout as `piezo_module.scad`: troughs for R1 (1k), D1 (1N4148), Z1 (1N4728) and R2 (1M), a seat for C1 (10 nF), 3 mm solder wells at every joint, a signal-row lead groove and a GND bus groove for a bare tinned wire. Turn the tile over, lay the parts in, solder, then push the lid in.
 - **Wires in:**
   - Cavity beside the piezo (22 tiles): the leads drop out of the ceramic hole and run in a channel (3.2 mm wide, open on the underside) to the cavity's IN end, splitting round a strain-relief post: red to the signal row, black to the GND bus.
   - Cavity under the piezo (C5, C10, I0–I4): the leads go straight down through a 3.5 mm hole in the floor, placed clear of the parts.
 - **Wires out:** two exits in the OUT end wall, one on the signal row (SIG to the mux) and a wider one on the bus row (GND in and GND-OUT, daisy-chained). They're slots open on the underside, so you lay the wires in; the lid closes them into holes.
-- **Labels:** each lid has the pad name engraved, readable from below. Tiles with room also have a name tab on the underside.
-- Heights: 7.0 mm (cavity beside), 8.0 mm (cavity under). Outer tiles are about 130 × 125 mm, one per plate or nested. Total about 330 cm³: 410 g in solid PLA, roughly half in foaming PLA.
+- **Labels:** each lid has the pad name engraved, readable from below (the tiles' underside name tab was dropped: printed flipped it would hang in the air).
+- Heights: 6.0 mm (cavity beside), 8.0 mm (cavity under). Outer tiles are about 130 × 125 mm, one per plate or nested. Total about 375 cm³: 465 g in solid PLA, roughly half in foaming PLA.
 - Disc sizes come from the two lines at the top of `piezo_mount.scad`. Each tile takes the **27 mm disc wherever its seat fits** (at least 1 mm inside the rim, moved up to 4 mm off the pad centre if that helps), otherwise the 20 mm: 27 pads take 27 mm discs (I1 is 2.1 mm off centre); I2 and I4 take 20 mm discs (I4 1.1 mm off centre). The script warns if a seat or cavity then cuts into a rim.
 - **Flat, for the cardboard mock-up.** The tile outlines are the drum's pad layout seen from above, projected onto a plane. For the printed bowl (stage 3), the same outlines would get a top face shaped to the bowl's underside from the stage 3 surface data. That's not done yet.
 
