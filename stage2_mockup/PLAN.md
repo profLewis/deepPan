@@ -22,18 +22,23 @@ Each of the 29 pads is a stack of three parts, and a frame holds the stacks in t
 - **Biggest piezo that fits.** Each tile takes a 27 mm disc wherever the seat fits (up to 4 mm off the pad centre), otherwise a 20 mm disc. On the current outlines that is 27 pads at 27 mm and I2 and I4 at 20 mm. P3 re-checks this on the true-surface outlines.
 - **Stage 1 calibration moves onto the printed surface too.** The known 3D surface is exact, which is better for the self-calibration loop.
 
-## How curved each pad is
+## How curved each pad is (P1, done)
 
-From the scan, after removing outliers and the rim lip:
+`hardware/scan_surface.py` extracts the playing surface from the scan into `hardware/surface.npz` (a 1 mm height grid in the level frame, small enough to commit, so later steps don't need the scan). The scan is a whole scene: it keeps the "Pan" and "Groves" objects and drops the stand, knobs, floor, the drum wall and rim lip, and **two pairs of sticks lying on the surface**. The sticks were the cause of the odd I0 and I4 readings.
 
-| Pads | Tilt of the pad's plane | Curve above that plane |
+**Drum frame.** The scan's drum isn't quite upright in stage 3's levelled frame. The wall is an exact cylinder (radius 249.7 mm); its axis leans 0.54° and sits 3.8 mm off the frame's centre. `scan_surface.py` fits it and writes `stage3_printed_pan/data/drum_axis.json`, and `pan_geometry.py` applies it. So every stage now works in the **drum frame**: the wall is exactly vertical and its axis is the y axis. Everything since (`tiles.json`, the tiles, `surface.npz`) is in this frame.
+
+![surface](hardware/renders/surface.png)
+
+| Pads | Tilt of the pad's plane | Curve above that plane (P2–P98) |
 | --- | --- | --- |
-| Outer O0–O11 | about 36° | 8–10 mm over about 130 mm (mostly the note's dome) |
-| Central C0–C11 | 9–13° | 1.2–2.2 mm |
-| Inner I1–I3 | 3–4° | about 1.5 mm |
-| I0, I4 | 4°, 20° | 14–17 mm: **suspect.** Probably a stray object in the scan, to check in P1 |
+| Outer O0–O11 | 34–36° | 9–11 mm, mostly the bowl curving radially |
+| Central C0–C11 | 9–13° | 1.3–2.3 mm |
+| Inner I0–I4 | 2.5–4.6° | 1.2–1.6 mm |
 
 The tilt is taken up by the frame. The curve is in the skin's top only, so the tiles never see it.
+
+**For P2:** the playing surface ends at r ≈ 238–240 mm, where the drum wall and rim lip start. `tessellate.py` drew the outer cells to r = 258 mm, so about 20% of each outer cell lies beyond the surface. P2 clips the outer ring at the surface edge; the rim and wall become part of the frame.
 
 ## Print orientation and supports, part by part
 
@@ -45,6 +50,8 @@ The tilt is taken up by the frame. The curve is in the skin's top only, so the t
 | **Frame ribs** | Lying on one face (a flat profile) | Thickness | None | **None** |
 | **Frame ring arcs** | Flat | Thickness | Slots are vertical | **None** |
 | **Isolating pads, TPU** | Flat | Thickness | None | **None** |
+| **Wall segments** | Bottom edge, standing upright | Height (about 175 mm) | Rim lip, chamfered at 45° | **None** |
+| **Bottom plate sectors** | Flat | Thickness | None | **None** |
 | **Mux boxes** | Base, already designed flat | | | **None** |
 
 Notes on the pad skins, where the print quality shows:
@@ -61,6 +68,61 @@ Notes on the frame:
 - **Ribs.** Each radial rib is a flat plate in a vertical plane through the pan axis, running along a groove line between two outer pads. Its top edge is stepped to the tile planes it carries. Printed lying flat, it is just a 2D profile extruded.
 - **Rings.** Three horizontal ring arcs (at the outer, central and inner ring heights) slot across the ribs, egg-crate fashion. Each arc is a flat part, split into bed-sized segments.
 - **Tile mounts.** Small flat brackets bolt or slot to the rib tops, with a TPU pad between bracket and tile. Every bracket is flat-printed and set at the pad's tilt by the rib profile it sits on, not by its own shape.
+
+## How it fits together
+
+```
+   skins      (2 locating pins + magnets round the rim and beside the piezo; piezo pinched between hub and skin)
+   tiles      (one Flex TPU Air pad under each tile's brackets)
+   frame      radial ribs + ring arcs, slotted together
+   wall       8 upright segments; the ribs drop into slots inside the wall
+   bottom     flat sectors screwed to tabs inside the wall's bottom edge: Pico, muxes, USB / battery
+```
+
+**Skin to tile.**
+- **Location:** 2 pins (3 mm, spaced unevenly so a skin fits its own tile one way round) stand on top of the tile's rim and fit blind holes in the skin's flat underside. Both print without support: the pins grow up from the tile's top face, and the holes are in the skin's bed face.
+- **Holding: magnets** (decided 4 Dec). 6 × 2 mm N35 disc magnets in matching pockets in the tile and in the skin:
+  - **Spacing:** one pair about every 30 mm around the rim, at least 6 per pad: 6 on the inner pads, 7–10 on the central pads, about 13–16 on the outer pads (after P2 trims them).
+  - **Clamping the piezo:** plus **2 pairs beside the piezo seat**, in the hub, so the skin is pulled down onto the disc's brass rim and the piezo stays clamped.
+  - **Where they sit:** the rim is only 2.4 mm wide, so each tile magnet sits in an 8 mm round boss on the inside of the rim, running the full tile height. That's a column, so it prints without support.
+  - **Pockets:** 6.2 mm across, 2.1 mm deep, in the tile's top face and in the skin's flat underside. Both faces print without support (the skin's underside is its bed face). Each magnet is pressed in with a drop of superglue.
+  - **Polarity:** every tile magnet has the same pole up and every skin magnet the opposite pole, so all the skins are interchangeable as far as the magnets go. The 2 pins still make each skin fit only its own tile, one way round. Use a polarity jig: a spare magnet, marked.
+  - **Rattle:** a strip of 0.5 mm TPU gasket under the skin's edge is an option if a skin buzzes. P4 test-prints one pad to check.
+- The circuit is reached from below through the cavity lid, so skins only come off for piezo work.
+
+**What holds what.** Magnets only where gravity already presses the part on, that is the skins on top of their tiles. Anything that hangs or sits underneath is screwed, or glued if it never comes apart.
+
+| Joint | Gravity | Held by |
+| --- | --- | --- |
+| Skin onto tile | Helps | Magnets plus 2 locating pins |
+| Tile onto frame (via TPU pads) | Helps | Pads glued to the frame and to the tile (CA or contact adhesive) |
+| Cavity lid, under each tile | Against | 2 × M2 × 6 self-tapping screws into bosses at the cavity ends, so the lid can be opened |
+| Ribs into wall slots | Helps | Dropped in from above, plus 1 M3 screw into a heat-set insert |
+| Wall segments to each other | Side by side | Dovetail plus M3 screw |
+| Bottom plate, under the wall | Against | M3 screws up into heat-set inserts in the wall tabs |
+| Pico, mux boxes | On top of the plate | M2.5 or M3 screws, or clips |
+| Hanging sleeves | Carry the whole drum | Araldite (2-part epoxy), glued in for good |
+
+**The wall (sides).**
+- **Height:** from the rim down to y = −122 mm (stage 3's cut), about 175 mm tall at the rim. The top edge is the scan's rim lip (r ≈ 238–258 mm), simplified to 45° chamfers so nothing overhangs.
+- **Printing:** 8 segments of 45° (about 200 mm across, 175 mm tall), printed **upright on their bottom edge**: vertical walls, no supports.
+- **Joining:** neighbouring segments join with vertical dovetail keys plus one screw through overlapping tabs.
+- **Material:** PLA.
+- **Isolation:** the outer skins stop 2 mm short of the rim lip, so no pad touches the wall.
+- **Hanging points, measured from the scan** (drum frame):
+  - **Holes:** round, **6.5 mm**, so the hook rod is about 6 mm.
+  - **Height:** centres 17–21 mm below the rim top (y ≈ 31–35 mm; rim top y = 51.7 mm).
+  - **Position:** at 94.9° and 265.1° from O0 towards O3, on the O3 and O9 sides. They're **170° apart, not 180°**: the line between them passes 21 mm behind the centre, towards O6, so the drum hangs with its playing face tipped slightly forward. The hooks are 497.8 mm apart, the same height to within 0.8 mm.
+  - **Stand:** what sits against the outside of the wall is a bracket about 12 mm wide, not bare wire.
+  - The wall gets a **reinforced hanging boss** at each point: locally thickened to 10 mm (about 30 × 30 mm), with a **10.2 mm radial hole at the measured positions (94.9° and 265.1°, centre 19 mm below the rim top)**, teardrop-shaped so it prints upright without support.
+  - A **steel sleeve** (6.4 mm bore, 10 mm outside diameter, 10 mm long) is pressed into each hole and set with Araldite, so the hook bears on steel, not PLA. See the parts list.
+  - The whole drum hangs from these two bosses, so they're the most loaded printed parts: 6 walls (perimeters) and 40% infill locally.
+- **Segment joins kept clear of the hooks:** the 8 segments start at 22.5° (joins at 22.5°, 67.5°, 112.5°, …), so both hanging points (94.9°, 265.1°) fall well inside a segment.
+- **Hook clearance:** the hook tip reaches r ≈ 235 mm inside the wall, near the edge of the O3 and O9 skins. P5 checks this against the scan's hook geometry and trims those skins if needed.
+
+**Frame to wall.** Each radial rib's outer end drops into a vertical slot moulded inside a wall segment and is screwed through. The ring arcs tie the ribs together nearer the centre, and the innermost ring carries the mux hub.
+
+**Bottom.** Flat sectors (as in stage 3's bottom plate), screwed up into tabs inside the wall's bottom edge. The Pico, the 3 mux boxes, and a USB socket and battery mount on the plate, so the electronics can be serviced from below.
 
 ## Materials (from what's in hand)
 
@@ -79,15 +141,28 @@ Print notes:
 - **TPU** feeds from the external spool holder, not through the AMS, and prints slowly.
 - **ePLA-LW** uses its maker's foaming temperature and reduced flow.
 
+## Parts to buy (mechanical)
+
+| Part | Qty | Spec | Where | Notes |
+| --- | --- | --- | --- | --- |
+| Hanging sleeve | 2 | Stainless steel (A2) plain round spacer for M6: **6.4 mm bore, 10 mm OD, 10 mm long** | Accu (accu.co.uk), or Amazon UK or eBay: search "M6 stainless steel round spacer 10mm OD 10mm long" (usually packs of 10) | Pressed into the wall bosses and set with Araldite. Sized from the scan: the real pan's holes are 6.5 mm, so the hook rod is about 6 mm, and a 6.4 mm bore matches. If your stand's hooks turn out thicker, use M8 (8.4 mm bore, 12–13 mm OD) and the boss hole grows to match. |
+| *or* flanged bush | 2 | Sintered bronze (oilite) flanged bush: 6 mm bore × 10 mm OD × 10 mm long, 14 mm flange | Accu, or Amazon UK: "oilite flanged bush 6x10x10" | Alternative to the spacer. The flange sits on the outside of the wall, so the hook can't pull it through. |
+| Disc magnets | **about 700** (4 × 200) | 6 × 2 mm N35 neodymium discs | Amazon UK, or first4magnets.com (cheaper in bulk) | About 320 pairs: one every 30 mm round each rim plus 2 per piezo, with spares. Final count after P2 trims the outer pads. Superglue to set them. |
+| Lid screws | about 70 | M2 × 6 self-tapping (pan head, for plastic) | Accu, or Amazon UK: "M2 x 6 self tapping screws" | 2 per cavity lid, plus spares |
+| Glue | 1 each | Araldite (2-part epoxy); CA (superglue) or contact adhesive for TPU | Any hardware shop | Epoxy for the sleeves; CA or contact adhesive for the TPU pads and magnets |
+| Wall and bottom screws | about 40 | M3 × 10 countersunk, plus heat-set inserts M3 × 5 | Accu, or Amazon UK | Wall-segment joints, ribs into the wall, bottom plate. Final counts in P5. |
+
+Electronics parts are in [README.md](README.md) and CLAUDE.md.
+
 ## Steps
 
 | Step | What | Output |
 | --- | --- | --- |
-| P1 | Clean the scan: isolate the playing surface, remove stray objects (check I0, I4), and build the surface in the level frame | `surface.npz`, a check plot |
+| P1 ✅ | Clean the scan: isolate the playing surface, remove stray objects (sticks found and removed), and build the surface in the level frame | `surface.npz`, `renders/surface.png` |
 | P2 | Re-tessellate on the real surface: map the groove cells onto it; per pad, the best-fit plane, outline and piezo point (the pad centroid on the surface, projected) | `tiles3d.json` |
-| P3 | Tiles: `make_tiles.py` with the new outlines. Checks: no supports, fits the bed, sections | `print/tiles3d/` |
+| P3 | Tiles: `make_tiles.py` with the new outlines, magnet bosses and pockets, 2 locating pins, M2 screw bosses for the lids. Checks: no supports, fits the bed, sections | `print/tiles3d/` |
 | P4 | Pad skins: flat underside on the pad's plane, top from the scan, 2 mm minimum. Checks: fits the bed, no overhangs | `print/skins/` |
-| P5 | Frame: ribs, ring arcs, brackets and TPU pads, plus the mux hub at the centre | `print/frame/` |
+| P5 | Frame and body: ribs, ring arcs, brackets and TPU pads; wall segments (upright, dovetails, rib slots, rim lip, 2 hanging bosses at O3 and O9); bottom plate sectors with the Pico and mux mounts | `print/frame/`, `print/wall/`, `print/bottom/` |
 | P6 | Test print: O3, C3 and I1 (skin, tile, lid) and one frame segment. Tap test: signal, and crosstalk O3 to C3 | Results in `results/` |
 | P7 | Full print and assembly, then the stage 2 electronics and milestones as before | |
 
@@ -98,3 +173,5 @@ Stage 3's shell (`stage3_printed_pan/`) isn't used. Its scan handling and levell
 1. Agree the stack: printed skin on a flat tile on a flat-part frame (above).
 2. ~~Skin~~ decided: PLA, 2 mm minimum at the edges (PLA-CF later).
 3. ~~Isolating pads~~ decided: Flex TPU Air.
+4. ~~Skin holding~~ decided: magnets, about every 30 mm plus 2 at the piezo.
+5. ~~Wall height~~ decided: full height, down to y = −122 mm (about 175 mm at the rim), as in stage 3.

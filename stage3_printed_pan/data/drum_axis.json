@@ -1,0 +1,34 @@
+{
+ "description": "Drum frame: p_drum = rotation_matrix @ (p_level - axis_point). Fitted to the drum wall (an exact cylinder in the scan) by stage2_mockup/hardware/scan_surface.py.",
+ "wall_object": "object_91",
+ "axis_point": [
+  1.4452416194423805,
+  0.0,
+  3.4776077300047747
+ ],
+ "axis_direction": [
+  -0.0005083570399211404,
+  0.9999552555636764,
+  -0.009446080864732906
+ ],
+ "tilt_deg": 0.5420118358529894,
+ "wall_radius_mm": 249.68230119822857,
+ "fit_rms_mm": 7.366862033927479e-06,
+ "rotation_matrix": [
+  [
+   0.9999998707836691,
+   0.0005083570399211404,
+   -2.401044570318616e-06
+  ],
+  [
+   -0.0005083570399211404,
+   0.9999552555636761,
+   -0.009446080864732906
+  ],
+  [
+   -2.401044570318616e-06,
+   0.009446080864732906,
+   0.999955384780007
+  ]
+ ]
+}

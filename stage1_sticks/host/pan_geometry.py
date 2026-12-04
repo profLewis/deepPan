@@ -2,11 +2,12 @@
 
 Reads the 29 note pads (O0-O11 outer, C0-C11 central, I0-I4 inner) from
 stage3_printed_pan/data/notepads/notepad_properties.json and levels them with
-the rotation the section generator uses, so that:
+the rotation the section generator uses, then (if stage3_printed_pan/data/drum_axis.json
+exists) corrects that so the drum wall is exactly vertical (the drum frame):
 
     x : right (O3 / A side), mm
-    y : up (out of the pan), mm
-    z : towards O0 (F#), mm      -- origin at the pan centre
+    y : up the drum axis (out of the pan), mm
+    z : towards O0 (F#), mm      -- origin on the drum axis
 
 Each pad is approximated by its centroid, unit normal and a half-size taken from
 its bounding box. That is enough for the stick's surface model (strike points
@@ -27,6 +28,7 @@ STAGE3 = Path(__file__).resolve().parents[2] / "stage3_printed_pan"
 PROPS = STAGE3 / "data" / "notepads" / "notepad_properties.json"
 OFFSET = STAGE3 / "data" / "pan_centroid_offset.json"
 SECTIONS = STAGE3 / "data" / "quarters" / "section_properties.json"
+DRUM_AXIS = STAGE3 / "data" / "drum_axis.json"   # wall-vertical correction, from stage2_mockup/hardware/scan_surface.py
 
 
 @dataclass
@@ -50,13 +52,23 @@ def level_rotation():
     return np.array(json.load(open(SECTIONS))["rotation_matrix"])
 
 
+def drum_correction():
+    """(R, t): p_drum = R @ (p_level - t), so the drum wall is vertical and its axis is the
+    y axis. Identity if drum_axis.json hasn't been made yet."""
+    if DRUM_AXIS.exists():
+        d = json.load(open(DRUM_AXIS))
+        return np.array(d["rotation_matrix"]), np.array(d["axis_point"])
+    return np.eye(3), np.zeros(3)
+
+
 def load_pads():
     R = level_rotation()
+    Rd, td = drum_correction()
     off = np.array(json.load(open(OFFSET))["centroid_offset_mm"])
     pads = {}
     for p in json.load(open(PROPS)):
-        c = R @ (np.array(p["centroid"]) - off)
-        n = R @ np.array(p["normal"])
+        c = Rd @ (R @ (np.array(p["centroid"]) - off) - td)
+        n = Rd @ (R @ np.array(p["normal"]))
         b = np.array(p["bbox_size"])
         pads[p["index"]] = Pad(p["index"], p["note"], p["octave"], p["ring"], c, n / np.linalg.norm(n), b,
                                float(min(b[0], b[2]) / 2))
