@@ -41,6 +41,13 @@ PROCESSES = {
     "PLA fine": dict(base="0.12mm Fine @BBL X1C", set=dict(COMMON, **{
         "wall_loops": "3", "top_shell_layers": "6", "bottom_shell_layers": "5",
         "sparse_infill_density": "40%"})),
+    # skins: the playing face is a shallow curve (1-2 mm over 50+ mm), so every layer shows
+    # as a wide terrace. 0.08 mm layers make the steps a third lower; ironing every top
+    # surface (not just the topmost) flattens each terrace. Finish with 240-400 grit.
+    "PLA skin": dict(base="0.08mm High Quality @BBL X1C", set=dict(COMMON, **{
+        "wall_loops": "3", "top_shell_layers": "8", "bottom_shell_layers": "6",
+        "sparse_infill_density": "40%", "top_surface_pattern": "monotonicline",
+        "ironing_type": "top", "ironing_flow": "10%", "ironing_spacing": "0.15"})),
     # foaming tiles: walls are 2-2.4 mm so mostly perimeters anyway
     "ePLA-LW tiles": dict(base="0.20mm Standard @BBL X1C", set=dict(COMMON, **{
         "wall_loops": "3", "top_shell_layers": "4", "bottom_shell_layers": "3",
@@ -62,6 +69,9 @@ BATCHES = {
                                     ("print/tiles/skins/skin_I3.3mf", "skin I3"),
                                     ("print/tiles/lids/lid_I3.3mf", "lid I3")]),
         ("ePLA-LW", "ePLA-LW tiles", "ePLA-LW", [("print/tiles/tile_I3.3mf", "tile I3")]),
+    ],
+    "skin_test": [     # skin I3 again, fine layers + ironing, to compare with the first one
+        ("PLA", "PLA skin", "PLA", [("print/tiles/skins/skin_I3.3mf", "skin I3 fine")]),
     ],
 }
 
