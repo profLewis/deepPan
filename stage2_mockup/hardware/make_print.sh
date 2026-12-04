@@ -14,4 +14,5 @@ for s in large small; do
   $O -o print/piezo_mount_plate_$s.stl -D 'part="plate"' -D "size=\"$s\"" piezo_mount.scad
 done
 $O -o print/piezo_gauge.stl -D 'part="gauge"' piezo_mount.scad
+python3 make_tiles.py   # tessellated tiles (Python: manifold3d, trimesh, shapely)
 echo done

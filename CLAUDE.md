@@ -7,6 +7,8 @@ An electronic tenor steel pan, built in three prototype stages. This file hands 
 - The owner prefers direct, terse feedback, and honest acknowledgement of failures with a concrete alternative.
 - Keep the website working: `index.md`, `player.html`, `synth.html`, `_config.yml`, `docs/` and `deepPan_Colab.ipynb` stay at the repo root (GitHub Pages at proflewis.github.io/deepPan, and the Colab badge links there).
 - Commit or push only when asked. Branch first if on `main`.
+- Narrate each step: one line before (what and why), one line after (result).
+- The repo lives at `~/code/deepPan`, **outside iCloud** (iCloud Drive deleted `.git/index` repeatedly when it was in `~/Documents`). On another Mac, `git clone` it to the same place; move work between Macs with push/pull, never a synced folder.
 
 ## Layout
 

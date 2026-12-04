@@ -32,6 +32,28 @@ The alternative: instead of boxes, give each pad a **tile** shaped like its own 
 
 The cells follow the groove areas of the drum (`groove_cells.py` segments `docs/tenor_pan_layout.png` and warps it onto the real pad centres; `--voronoi` gives plain Voronoi cells). On that geometry, **22 of 29 tiles** have room for the 36 × 13 mm circuit cavity beside the piezo. The other seven (**C5, C10, I0–I4**) put the cavity under the piezo instead, as a two-layer tile about 10 mm thick. `tiles.json` stores each tile's outline, piezo position and cavity pose, ready for generating printable tiles.
 
+### Printable tiles (`make_tiles.py`)
+
+`python make_tiles.py` turns `tiles.json` into one printable tile per pad: `print/tiles/tile_<pad>.3mf` (29) plus one shared cavity lid, `tile_lid.3mf` (print 29). The tiles are **hot-glued** under the cardboard, so there are no bolts or clamp rings.
+
+![tiles layout](renders/tiles_layout.png)
+
+| Outer tile O3 (cavity beside the piezo) | Central tile C5 (cavity under it) |
+| --- | --- |
+| ![O3](renders/tile_O3_3d.png) | ![C5](renders/tile_C5_3d.png) |
+
+- **The rim (2.4 mm) is the only part that touches the cardboard.** It follows the groove line round the pad. Run hot glue along it. The hub, spokes and cavity stop 1 mm short, so each pad's cardboard flexes freely inside its rim.
+- **Tiles are 2 mm apart and never touch**, so a hit isn't carried into the next pad's tile (less crosstalk). Don't glue tiles to each other.
+- **The piezo is glued brass side up straight onto the cardboard** (a dab of hot glue or thin double-sided tape) at the pad centre. The tile's hub is a clearance ring round it (disc + 2 mm), so it locates the tile but doesn't touch the disc. Fix the piezo first, then drop the tile over it.
+- **Circuit cavity** (36 × 13 × 4.4 mm, the same parts as the box module): opens downward, with a wire notch in each end wall. On 22 tiles it's beside the piezo, and the leads drop out of the hub and into the near notch. On C5, C10 and I0–I4 it's under the piezo, below a 1 mm floor with a 5 mm wire hole. Solder the parts dead-bug style, then push the lid in (a dot of hot glue if it's loose).
+- **Label:** the pad name is engraved in a tab on the underside, readable from below. I1, I2 and I4 have no room for a tab, so their name is engraved in the cavity ceiling (visible with the lid off).
+- Heights: 6.4 mm (cavity beside), 7.4 mm (cavity under). Outer tiles are about 130 × 125 mm, one per plate or nested. Total about 260 cm³: 320 g in solid PLA, roughly half in foaming PLA.
+- Disc sizes come from the two lines at the top of `piezo_mount.scad`: 27 mm (outer and central pads) and 20 mm (inner pads). If you change them, re-run. The script warns if a hole or cavity then cuts into a rim.
+
+**Material: foaming PLA (LW-PLA, Bambu PLA Aero) is the better choice here.** It's lighter and absorbs more vibration than solid PLA, so less of a hit travels through the tile. Use its own filament profile (Bambu's "PLA Aero" system preset sets the foaming temperature and reduced flow), at 0.2 mm layers, without supports, with the open side down on the plate, exactly as exported. The engraved labels come out rougher but stay readable. Hot glue sticks well to it; a low-temperature gun is kinder to thin parts.
+
+**Test first:** print O3 and I1, glue them under scrap cardboard with a piezo, and tap: check the signal and how much a tap on one tile shows on the other before printing the rest.
+
 ## Piezo mount for bare discs (`piezo_mount.scad`)
 
 Both sensor sizes are bare brass discs. Each one goes **brass side up against the cardboard**, held by a printed clamp ring underneath that presses only the brass rim (the ceramic sits free in the centre hole). Three M2 screws (or pins) go up through the cardboard into a 1 mm top plate, which the pad sticker covers.

@@ -23,8 +23,8 @@ size = "large";      // "large", "small"
 $fn = 96;
 
 // ---- measure your discs and edit these two lines ----
-large = [27.0, 20.0];   // [disc diameter, ceramic diameter] mm
-small = [14.0, 10.0];
+large = [27.0, 20.0];   // [disc, ceramic] mm: 27 mm discs (confirmed 4 Dec 2026)
+small = [20.0, 14.0];   // 20 mm discs; ceramic assumed 14 mm (standard), check
 // -----------------------------------------------------
 
 disc_d    = (size == "large" ? large : small)[0];

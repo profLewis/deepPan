@@ -36,7 +36,7 @@ from groove_cells import groove_cells  # noqa: E402
 RIM_R = 258.0          # tile layer outer radius (mm), just inside the drum wall
 WALL_GAP = 0.6         # clearance on each side between neighbouring tiles
 EDGE = 1.6             # minimum wall between cavity / piezo recess and the tile edge
-PIEZO_D = {"outer": 27.6, "central": 27.6, "inner": 14.6}   # recess: large / small bare discs (placeholders: measure, see piezo_mount.scad)
+PIEZO_D = {"outer": 27.6, "central": 27.6, "inner": 20.6}   # 27 mm / 20 mm discs + 0.6 clearance (sizes in piezo_mount.scad)
 CAVITIES = {"linear": (36.0, 13.0), "compact": (24.0, 18.0)}
 
 
