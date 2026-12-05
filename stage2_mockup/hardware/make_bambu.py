@@ -70,6 +70,10 @@ BATCHES = {
                                     ("print/tiles/lids/lid_I3.3mf", "lid I3")]),
         ("ePLA-LW", "ePLA-LW tiles", "ePLA-LW", [("print/tiles/tile_I3.3mf", "tile I3")]),
     ],
+    "stick_cap": [     # stage 1: the pod on the stick's butt end and its domed end cap
+        ("PLA", "PLA fine", "PLA", [("../../stage1_sticks/hardware/stick_cap.stl", "stick cap body"),
+                                    ("../../stage1_sticks/hardware/stick_cap_end.stl", "stick cap end")]),
+    ],
     "skin_test": [     # skin I3 again, fine layers + ironing, to compare with the first one
         ("PLA", "PLA skin", "PLA", [("print/tiles/skins/skin_I3.3mf", "skin I3 fine")]),
     ],
