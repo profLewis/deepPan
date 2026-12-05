@@ -43,7 +43,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.font_manager import FontProperties
 from matplotlib.textpath import TextPath
-from manifold3d import CrossSection, FillRule, JoinType, Manifold
+from manifold3d import CrossSection, FillRule, JoinType, Manifold, OpType
 import trimesh
 from shapely.geometry import MultiPoint, Point, Polygon, box
 from shapely.affinity import rotate as srotate, translate as stranslate
@@ -100,6 +100,9 @@ TOP_GROOVE = (3.2, 2.0)                                 # under-tiles: pocket-to
 # locate it, the cavity lid hangs underneath so it is screwed (M2 x 6 self-tappers)
 MAG = (6.3, 2.1)        # magnet pocket: diameter, depth (6 x 2 mm N35 discs, superglued)
 MAG_BOSS_R = 4.2        # round column under each tile magnet (the rim is only 2.4 wide)
+MAG_SMALL = (4.3, 2.1)  # inner pads (5 Dec): 4 x 2 mm N35 discs, so the small pads get both piezo
+MAG_SMALL_BOSS_R = 3.2  # clamps and 3-6 rim magnets (6 x 2 left I0 with 2 rim magnets, no clamps)
+SMALL_MAG_RINGS = ("inner",)
 MAG_PITCH = 30.0        # one rim magnet about every 30 mm of rim ...
 MAG_MIN = 6             # ... and at least 6, plus 2 clamping the piezo
 DOWEL_HOLE = (3.2, 4.0) # dowel hole in the tile top: diameter (press fit on a 3 mm dowel), depth
@@ -109,6 +112,13 @@ PIN_BOSS_R = 3.0
 LID_BOSS = (5.2, 1.7, 6.0)   # lid screw boss: diameter, M2 pilot diameter, pilot depth
 LID_T = 2.0             # lid plate thickness: the circuit layout is sunk up to 0.8 into its top
 SKIN_MIN = 3.0          # skin thickness at its thinnest (a magnet pocket is 2.1 deep)
+OVERLAY_CLEAR = 0.0     # TPU top layer runs to the skin edge (the groove fill clears both)
+SKIN_GROOVE_CUT = False # vertical groove-wall skin edges: rejected 5 Dec (see build_skin3d)
+GROOVE = 1.5            # groove between neighbouring skins, measured across, the same at every height
+SKIN_OVERHANG = 15.0    # the skin is built this much beyond the tile outline, then cut by the groove walls
+PIEZO_COVER = 2.0      # skin left over the piezo, which is glued into a pocket in the skin's underside
+PIEZO_T = 0.6           # disc thickness, brass + ceramic (placeholder: measure)
+PIEZO_CLEAR = 0.2       # pocket radius = disc radius + this (snug, for gluing)
 SURFACE = os.path.join(HERE, "surface.npz")   # playing surface from scan_surface.py (drum frame)
 
 
@@ -221,7 +231,8 @@ def plan_tile(t, sizes):
     eu = np.array([np.cos(a), np.sin(a)])
     if not under and np.dot(pz - c0, eu) > 0:      # beside: IN end (-u) towards the piezo
         eu = -eu
-    if under and np.dot(-c0, eu) < 0:               # under: OUT end (+u) towards the pan centre (mux hub)
+    hub = np.asarray(t.get("hub", (0.0, 0.0)))      # the pan axis: (0, 0) in plan, given in a pad's own frame
+    if under and np.dot(hub - c0, eu) < 0:          # under: OUT end (+u) towards the pan centre (mux hub)
         eu = -eu
     ev = np.array([-eu[1], eu[0]])
     ang = np.degrees(np.arctan2(eu[1], eu[0]))
@@ -274,6 +285,8 @@ def plan_tile(t, sizes):
     L = dict(size=size, disc_d=disc_d, ceramic_d=ceramic_d, cell=cell, pz=pz, seat_r=seat_r, hole_r=hole_r,
              hub_r=hub_r, under=under, cav_in=cav_in, cav_out=cav_out, pose=p, ang=ang, to_pan=to_pan,
              wire_path=wire_path, slot=slot, jdir=jdir, label=label, warn=warn,
+             mag=MAG_SMALL if t["ring"] in SMALL_MAG_RINGS else MAG,
+             mag_boss=MAG_SMALL_BOSS_R if t["ring"] in SMALL_MAG_RINGS else MAG_BOSS_R,
              H=H_UNDER if under else H_BESIDE)
     L["fix"] = plan_fixings(L)
     return L
@@ -344,6 +357,7 @@ def plan_fixings(L):
     taken = L["cav_out"].buffer(0.4).union(keep).union(hole)
     for q in lid:
         taken = taken.union(Point(q).buffer(r + 0.4))
+    MAG, MAG_BOSS_R = L["mag"], L["mag_boss"]
     pr = MAG[0] / 2 + 0.8                                            # pocket + wall
     ok_mag = cell.buffer(-pr).difference(Point(pz).buffer(L["seat_r"] + pr)).difference(taken.buffer(MAG_BOSS_R - pr + 0.4))
     # 2 clamp magnets as close to the seat as allowed, as far apart as possible
@@ -351,16 +365,19 @@ def plan_fixings(L):
     clamps = fps(grid_in(ring), 2, 2 * MAG_BOSS_R + 0.8)
     if len(clamps) < 2:
         L["warn"].append(f"only {len(clamps)} piezo-clamp magnets fit")
-    # rim magnets: about every MAG_PITCH, at least MAG_MIN, near the edge and spread out
-    band = ok_mag.intersection(cell.exterior.buffer(pr + 3.0))
-    n = max(MAG_MIN, int(np.ceil(cell.exterior.length / MAG_PITCH)))
-    mags = fps(grid_in(band), n, 2 * MAG_BOSS_R + 0.8, fixed=clamps)
-    # 2 locating pins, on their own columns, as far apart as possible
+    # 2 locating pins next, on their own columns, as far apart as possible: they come before the
+    # rim magnets so a small pad never ends up with 1 (5 Dec: I0 did)
     taken2 = taken
-    for q in clamps + mags:
+    for q in clamps:
         taken2 = taken2.union(Point(q).buffer(MAG_BOSS_R + 0.4))
     ok_pin = cell.buffer(-(PIN[0] / 2 + 1.0)).difference(Point(pz).buffer(L["seat_r"] + PIN[0] / 2 + 0.8)).difference(taken2.buffer(PIN_BOSS_R - PIN[0] / 2))
     pins = fps(grid_in(ok_pin), 2, 10.0)
+    # rim magnets: about every MAG_PITCH, at least MAG_MIN, near the edge and spread out
+    for q in pins:
+        ok_mag = ok_mag.difference(Point(q).buffer(PIN_BOSS_R + 0.4 + MAG_BOSS_R - pr))
+    band = ok_mag.intersection(cell.exterior.buffer(pr + 3.0))
+    n = max(MAG_MIN, int(np.ceil(cell.exterior.length / MAG_PITCH)))
+    mags = fps(grid_in(band), n, 2 * MAG_BOSS_R + 0.8, fixed=clamps)
     if len(pins) < 2:
         L["warn"].append("fewer than 2 locating pins")
     return dict(lid=lid, lid_uv=lid_uv, lid_h=lid_h, clamps=clamps, mags=mags, pins=pins)
@@ -398,7 +415,7 @@ def build_tile(t, L):
     F = L["fix"]
     cols = CrossSection()
     for q in F["mags"] + F["clamps"]:
-        cols = cols + cs_circle(q, MAG_BOSS_R, 48)
+        cols = cols + cs_circle(q, L["mag_boss"], 48)
     for q in F["pins"]:
         cols = cols + cs_circle(q, PIN_BOSS_R, 48)
     lidb = CrossSection()
@@ -419,7 +436,8 @@ def build_tile(t, L):
         solid = solid - slab((lower - upper).offset(0.5, JoinType.Miter) - upper, top, H + 1)   # spokes, box stop short
     # piezo: seat for the brass rim at the skin face, free hole under the ceramic,
     # notch for the black wire's joint on the rim
-    solid = solid - slab(cs_circle(pz, L["seat_r"]), H - SEAT_DEPTH, H + 1)
+    if "frame" not in t:      # true-surface tiles: the disc is glued into the skin, so no seat here
+        solid = solid - slab(cs_circle(pz, L["seat_r"]), H - SEAT_DEPTH, H + 1)
     jd = L["jdir"]
     solid = solid - slab(cs_seg(pz, pz + jd * (L["seat_r"] + 0.8), JOINT[0]), H - JOINT[1], H + 1)
     # cavity, opening downward
@@ -438,7 +456,7 @@ def build_tile(t, L):
     for v, w in ((SIG_V, WIRE[0]), (GND_V, WIRE[0] + 1.0)):
         solid = solid - slab(cs_rect(tp(CAV[0] / 2 + CAV_WALL / 2, v), CAV_WALL + 2, w, ang), -1, WIRE[1])
     for q in F["mags"] + F["clamps"]:
-        solid = solid - slab(cs_circle(q, MAG[0] / 2, 48), H - MAG[1], H + 1)
+        solid = solid - slab(cs_circle(q, L["mag"][0] / 2, 48), H - L["mag"][1], H + 1)
     for q in F["pins"]:
         solid = solid - slab(cs_circle(q, DOWEL_HOLE[0] / 2, 32), H - DOWEL_HOLE[1], H + 1)
     for q in F["lid"]:
@@ -470,7 +488,11 @@ def build_skin(t, L, surf):
     shaped like the drum's playing surface relative to the pad's best-fit plane (the frame
     takes the tilt), SKIN_MIN at its thinnest. Prints underside down: no supports.
     Uses the plan outline, so it is only right for near-flat pads (inner ring, tilt < 5 deg);
-    central and outer skins wait for the outlines on the true surface (P2)."""
+    central and outer skins wait for the outlines on the true surface (P2).
+    With a tile from tiles3d.json (surface_cells.py) the outline is already in the pad's own
+    plane and the thickness is measured along its normal, so this is right for every ring."""
+    if "frame" in t:
+        return build_skin3d(t, L, surf)
     from scipy.interpolate import RegularGridInterpolator
     x, z, Y = surf
     f = RegularGridInterpolator((z, x), Y, bounds_error=False, fill_value=np.nan)
@@ -496,15 +518,120 @@ def build_skin(t, L, surf):
 
     m = slab(cs_poly(cell), 0, 1).refine_to_length(0.8)
     m = m.warp_batch(lambda V: np.c_[V[:, 0], V[:, 1], V[:, 2] * height(V[:, :2])])
+    return skin_cuts(m, t, L), tilt, rel.max() - lo
+
+
+def build_skin3d(t, L, surf):
+    """Skin in the pad's own frame (tiles3d.json): z = 0 is the flat underside, the top is the
+    playing surface measured along the plane normal (SKIN_MIN at its thinnest, by construction
+    of the frame's origin in surface_cells.py)."""
+    from surface_cells import height_on_normal, OVERLAY_T
+    cell = L["cell"]
+
+    def height(P):
+        # the PLA stops OVERLAY_T below the playing surface; the TPU top layer makes up the rest
+        h = height_on_normal(surf, t["frame"], P[:, 0], P[:, 1]) - OVERLAY_T
+        return np.where(np.isnan(h), SKIN_MIN, np.clip(h, SKIN_MIN, None))
+
+    L["skin_top"] = height
+    # Edges square to the pad's plane. (Tried 5 Dec: cutting them by vertical walls along the
+    # groove lines, for an even groove. On the 35 deg outer pads that moved the flat underside
+    # 7 mm off its tile on one side and 11 mm past it on the other, losing magnets and clashing
+    # with the central skins. The grooves are filled flush with TPU instead: carrier.py.)
+    m = slab(cs_poly(cell), 0, 1).refine_to_length(1.0)
+    m = m.warp_batch(lambda V: np.c_[V[:, 0], V[:, 1], V[:, 2] * height(V[:, :2])])
+    if SKIN_GROOVE_CUT:
+        m = slab(cs_poly(cell.buffer(SKIN_OVERHANG, join_style=2)), 0, 1).refine_to_length(1.0)
+        m = m.warp_batch(lambda V: np.c_[V[:, 0], V[:, 1], V[:, 2] * height(V[:, :2])]) ^ groove_prism_local(t)
+        L["skin_foot"] = section_polys(m, 0.05)        # the flat underside actually left
+    hmax = m.bounding_box()[5]
+    m = skin_cuts(m, t, L)
+    # piezo glued into the skin (owner's idea, 5 Dec): a flat-roofed pocket in the underside
+    # leaves PIEZO_COVER of skin over the disc wherever the skin is thicker, so a hit reaches
+    # the disc through ~2 mm of PLA instead of the full skin. Brass side up, glued (thin epoxy
+    # or CA); the ceramic faces the tile's free hole. Prints as a round bridge (skin face up).
+    r = L["disc_d"] / 2 + PIEZO_CLEAR
+    ang = np.linspace(0, 2 * np.pi, 36, endpoint=False)
+    ring = np.vstack([L["pz"]] + [L["pz"] + rr * np.c_[np.cos(ang), np.sin(ang)] for rr in (r / 2, r)])
+    over = height(ring).min()                                   # thinnest skin over the disc
+    depth = max(over - PIEZO_COVER, PIEZO_T + 0.1)
+    m = m - slab(cs_circle(L["pz"], r), -1, depth)
+    L["piezo_pocket"] = (depth, over - depth)
+    return m, t["tilt_deg"], hmax - SKIN_MIN
+
+
+def punch_marks(t, cell, top_h):
+    """Owner's idea, 5 Dec: the nail-set punch marks along the grooves (groove_lines.py, from the
+    scan's grooves), the ones that fall on this pad, as dents in the top face of its TPU top layer
+    (flat, as printed: the face-up top, so no supports)."""
+    import groove_lines as GL
+    from surface_cells import frame_arrays
+    O, e1, e2, n = frame_arrays(t["frame"])
+    from shapely.geometry import Point as SPoint
+    marks = []
+    for p in GL.load():
+        d = np.array([p["x"], p["y"], p["z"]]) - O
+        a, b = float(d @ e1), float(d @ e2)
+        if cell.distance(SPoint(a, b)) < p["r"] * 0.5:
+            R = (p["r"] ** 2 + p["depth"] ** 2) / (2 * p["depth"])
+            marks.append(Manifold.sphere(R, 20).translate((a, b, top_h + R - p["depth"])))
+    return Manifold.batch_boolean(marks, OpType.Add) if marks else Manifold()
+
+
+def build_overlay(t, L):
+    """TPU top layer for a skin (5 Dec): OVERLAY_T thick, glued on. Returns the flat sheet to
+    print (the skin's outline, OVERLAY_CLEAR inside its edge; Flex TPU Air bends onto the curve
+    as it is glued, the curve's arc being < 1% longer than its chord) and the same sheet draped
+    on the skin, in the pad frame, for the assembly."""
+    from surface_cells import OVERLAY_T
+    sheet = slab(cs_poly(L["cell"].buffer(-OVERLAY_CLEAR, join_style=2)), 0, OVERLAY_T)
+    sheet = sheet - punch_marks(t, L["cell"], OVERLAY_T)
+    top = L["skin_top"]
+    draped = sheet.refine_to_length(2.0).warp_batch(lambda V: np.c_[V[:, 0], V[:, 1], top(V[:, :2]) + V[:, 2]])
+    return sheet, draped
+
+
+def skin_cover_note(L):
+    """How well the skin's flat underside (cut by the groove walls) still covers its tile."""
+    foot, cell = L["skin_foot"], L["cell"]
+    pts = np.asarray(cell.exterior.coords)
+    from shapely.geometry import Point as SPoint
+    short = max(foot.distance(SPoint(p)) for p in pts)          # tile rim left uncovered, worst
+    over = max(cell.distance(SPoint(p)) for p in np.asarray(
+        (foot if foot.geom_type == "Polygon" else max(foot.geoms, key=lambda g: g.area)).exterior.coords))
+    F = L["fix"]
+    lost = sum(not foot.buffer(-0.8).contains(SPoint(q).buffer(L["mag"][0] / 2)) for q in F["mags"] + F["clamps"])
+    lost += sum(not foot.buffer(-0.8).contains(SPoint(q).buffer(PIN_HOLE[0] / 2)) for q in F["pins"])
+    return (f"; underside vs tile: up to {short:.1f} short, {over:.1f} beyond"
+            + (f", {lost} FIXINGS OFF THE SKIN" if lost else ""))
+
+
+def groove_prism_local(t):
+    """The vertical prism over this pad's plan groove cell (clipped 2 mm inside the surface edge,
+    shrunk by half a groove), in the pad's own frame."""
+    from shapely.geometry import Point as SPoint
+    from carrier import plan_prism, to_local_fn
+    from surface_cells import EDGE_R
+    rec = next(r for r in json.load(open(os.path.join(HERE, "tiles.json"))) if r["pad"] == t["pad"])
+    c = Polygon(seen_from_above(rec)["polygon"]).buffer(0.6, join_style=2)
+    c = c.intersection(SPoint(0, 0).buffer(EDGE_R, 256)).buffer(-GROOVE / 2, join_style=2)
+    if c.geom_type != "Polygon":
+        c = max(c.geoms, key=lambda g: g.area)
+    f = to_local_fn(t)
+    return plan_prism(c).refine_to_length(20.0).warp_batch(lambda V: f(V))
+
+
+def skin_cuts(m, t, L):
+    """Magnet pockets, dowel holes and the pad name in the skin's flat underside."""
     F = L["fix"]
     for q in F["mags"] + F["clamps"]:
-        m = m - slab(cs_circle(q, MAG[0] / 2, 48), -1, MAG[1])
+        m = m - slab(cs_circle(q, L["mag"][0] / 2, 48), -1, L["mag"][1])
     for q in F["pins"]:
         m = m - slab(cs_circle(q, PIN_HOLE[0] / 2, 32), -1, PIN_HOLE[1])
     if L["label"] is not None:
         c, a, _, _, tsize = L["label"]
         m = m - slab(text_cs(t["pad"], tsize, c, a, mirror=True), -1, 0.4)
-    return m, tilt, rel.max() - lo
+    return m
 
 
 def print_pose_keep(m, ang):
@@ -537,10 +664,15 @@ def render_layout(tiles, plans, path):
         L = plans[t["pad"]]
         col = ringc[t["ring"]]
         cell = L["cell"]
-        ax.fill(*cell.exterior.xy, fc=col, alpha=0.08, ec=col, lw=1.0)
+        tr = ax.transData
+        if "frame" in t:   # pad's own plane -> plan seen from above, (x, -z): the outer ring shows foreshortened
+            from matplotlib.transforms import Affine2D
+            O, e1, e2 = (np.asarray(t["frame"][k]) for k in ("origin", "e1", "e2"))
+            tr = Affine2D(np.array([[e1[0], e2[0], O[0]], [-e1[2], -e2[2], -O[2]], [0, 0, 1]])) + ax.transData
+        ax.fill(*cell.exterior.xy, fc=col, alpha=0.08, ec=col, lw=1.0, transform=tr)
         inner = cell.buffer(-RIM_W, join_style=2)
         if inner.geom_type == "Polygon":
-            ax.plot(*inner.exterior.xy, color=col, lw=0.5)
+            ax.plot(*inner.exterior.xy, color=col, lw=0.5, transform=tr)
         pz = L["pz"]
         n = SPOKES[t["ring"]]
         for i in range(n):
@@ -550,15 +682,15 @@ def render_layout(tiles, plans, path):
             if not seg.is_empty:
                 xs, ys = (seg.exterior.xy if seg.geom_type == "Polygon" else max(seg.geoms, key=lambda g: g.area).exterior.xy)
                 ax.plot([pz[0], xs[np.argmax(np.hypot(np.array(xs) - pz[0], np.array(ys) - pz[1]))]],
-                        [pz[1], ys[np.argmax(np.hypot(np.array(xs) - pz[0], np.array(ys) - pz[1]))]], color=col, lw=0.6, alpha=0.7)
-        ax.add_patch(plt.Circle(pz, L["hub_r"], fc="white", ec=col, lw=0.8))
-        ax.add_patch(plt.Circle(pz, L["disc_d"] / 2, fc="#ecc94b", ec="#975a16", lw=0.6))
-        ax.fill(*L["cav_out"].exterior.xy, fc="#eee", ec="#222", lw=0.7, ls="--" if L["under"] else "-", alpha=0.9 if not L["under"] else 0.5)
+                        [pz[1], ys[np.argmax(np.hypot(np.array(xs) - pz[0], np.array(ys) - pz[1]))]], color=col, lw=0.6, alpha=0.7, transform=tr)
+        ax.add_patch(plt.Circle(pz, L["hub_r"], fc="white", ec=col, lw=0.8, transform=tr))
+        ax.add_patch(plt.Circle(pz, L["disc_d"] / 2, fc="#ecc94b", ec="#975a16", lw=0.6, transform=tr))
+        ax.fill(*L["cav_out"].exterior.xy, fc="#eee", ec="#222", lw=0.7, ls="--" if L["under"] else "-", alpha=0.9 if not L["under"] else 0.5, transform=tr)
         if L["label"] is not None:
             c, ang, lw, lh, _ = L["label"]
             r = stranslate(srotate(box(-lw / 2, -lh / 2, lw / 2, lh / 2), ang, origin=(0, 0)), *c)
-            ax.fill(*r.exterior.xy, fc=col, alpha=0.35, ec="none")
-        ax.text(pz[0], pz[1], t["pad"], ha="center", va="center", fontsize=6.5, fontweight="bold")
+            ax.fill(*r.exterior.xy, fc=col, alpha=0.35, ec="none", transform=tr)
+        ax.text(pz[0], pz[1], t["pad"], ha="center", va="center", fontsize=6.5, fontweight="bold", transform=tr)
     ax.set_aspect("equal")
     ax.set_xlim(-270, 270)
     ax.set_ylim(-270, 270)
@@ -629,15 +761,30 @@ def render_sections(tiles, plans, pads, path):
 
 
 def main():
+    global OUT
     only = [a for a in sys.argv[1:] if not a.startswith("-")]
-    tiles = [seen_from_above(t) for t in json.load(open(os.path.join(HERE, "tiles.json")))]
+    tiles3d = os.path.join(HERE, "tiles3d.json")
+    mode3d = os.path.exists(tiles3d) and "--plan" not in sys.argv
     sizes = disc_sizes()
+    if mode3d:
+        # true-surface outlines in each pad's own plane (surface_cells.py, P2): already seen
+        # from above; tiles in print/tiles3d/, skins for every pad in print/skins/
+        from surface_cells import Surface
+        tiles = json.load(open(tiles3d))
+        OUT = os.path.join(HERE, "print", "tiles3d")
+        skin_dir = os.path.join(HERE, "print", "skins")
+        surf = Surface(SURFACE)
+    else:
+        tiles = [seen_from_above(t) for t in json.load(open(os.path.join(HERE, "tiles.json")))]
+        skin_dir = os.path.join(OUT, "skins")
+        surf = None
+        if os.path.exists(SURFACE):
+            d = np.load(SURFACE)
+            surf = (d["x"], d["z"], d["y"])
     os.makedirs(os.path.join(OUT, "lids"), exist_ok=True)
-    os.makedirs(os.path.join(OUT, "skins"), exist_ok=True)
-    surf = None
-    if os.path.exists(SURFACE):
-        d = np.load(SURFACE)
-        surf = (d["x"], d["z"], d["y"])
+    os.makedirs(skin_dir, exist_ok=True)
+    print(f"tiles from {'tiles3d.json (true surface, P2)' if mode3d else 'tiles.json (plan)'} -> {os.path.relpath(OUT, HERE)}")
+    parts = {}          # pad -> (tile, skin) in the pad's own frame, for the assembly
     fix_rows = []
     plans = {t["pad"]: plan_tile(t, sizes) for t in tiles}
     print(f"discs: large {sizes['large'][0]} mm, small {sizes['small'][0]} mm (from piezo_mount.scad)")
@@ -647,7 +794,8 @@ def main():
         if only and t["pad"] not in only:
             continue
         L = plans[t["pad"]]
-        m = build_tile(t, L).rotate((180, 0, 0))        # skin face down on the bed, cavity up
+        tile_local = build_tile(t, L)
+        m = tile_local.rotate((180, 0, 0))              # skin face down on the bed, cavity up
         m, dims, m_angle = print_pose(m, with_angle=True)
         vol = m.volume() / 1000
         tot_v += vol
@@ -659,16 +807,114 @@ def main():
         to_trimesh(build_lid(t["pad"], L)).export(os.path.join(OUT, "lids", f"lid_{t['pad']}.3mf"))
         F = L["fix"]
         fix_rows.append(f"{t['pad']:4s} rim magnets {len(F['mags']):2d}  clamp {len(F['clamps'])}  pins {len(F['pins'])}  lid screws {len(F['lid'])}")
-        if t["ring"] == "inner" and os.path.exists(SURFACE):
-            sk, tilt, relief = build_skin(t, L, surf)
-            sk, _ = print_pose_keep(sk, m_angle)
-            to_trimesh(sk).export(os.path.join(OUT, "skins", f"skin_{t['pad']}.3mf"))
-            fix_rows[-1] += f"  skin: plane tilt {tilt:.1f} deg, {SKIN_MIN:.1f}-{SKIN_MIN + relief:.1f} mm thick"
+        if surf is not None and (mode3d or t["ring"] == "inner"):
+            sk_local, tilt, relief = build_skin(t, L, surf)
+            sk, sdims = print_pose_keep(sk_local, m_angle)
+            to_trimesh(sk).export(os.path.join(skin_dir, f"skin_{t['pad']}.3mf"))
+            fix_rows[-1] += (f"  skin: tilt {tilt:4.1f} deg, {SKIN_MIN:.1f}-{SKIN_MIN + relief:4.1f} mm thick, "
+                             f"{sdims[0]:3.0f} x {sdims[1]:3.0f} mm, {sk.volume() / 1000:5.1f} cm3"
+                             + (f", piezo pocket {L['piezo_pocket'][0]:4.1f} deep under {L['piezo_pocket'][1]:.1f} mm"
+                                if "piezo_pocket" in L else "")
+                             + (skin_cover_note(L) if "skin_foot" in L else "")
+                             + ("  TOO BIG FOR THE BED" if max(sdims[:2]) > BED else ""))
+            if mode3d:
+                sheet, draped = build_overlay(t, L)
+                odir = os.path.join(HERE, "print", "tpu_top")
+                os.makedirs(odir, exist_ok=True)
+                to_trimesh(sheet).export(os.path.join(odir, f"top_{t['pad']}.3mf"))
+                fix_rows[-1] += f"; TPU top {sheet.volume() / 1000:4.1f} cm3"
+                parts[t["pad"]] = (tile_local, sk_local, L["H"], draped)
+            else:
+                parts[t["pad"]] = (tile_local, sk_local, L["H"])
     print(f"total {tot_v:.0f} cm3 = {tot_v * PLA_DENSITY:.0f} g solid PLA (foaming PLA: roughly half)")
     print("\n".join(fix_rows))
     if not only:
         render_layout(tiles, plans, os.path.join(HERE, "renders", "tiles_layout.png"))
         render_sections(tiles, plans, ["C0", "I0"], os.path.join(HERE, "renders", "tile_sections.png"))
+    if mode3d and parts:
+        extra = build_carrier(tiles, plans, only) if "--no-carrier" not in sys.argv else {}
+        from assemble import assemble
+        assemble(tiles, parts, only, extra)
+
+
+def build_carrier(tiles, plans, only):
+    """Option B: TPU sheet and carrier piece per pad (carrier.py), print files and checks."""
+    import carrier as CR
+    import pickle
+    cache = os.path.join(HERE, "print", "carrier_cache.pkl")
+    if "--reuse-carrier" in sys.argv and os.path.exists(cache):
+        # the slow part (bowl + TPU booleans) from the last full run, as meshes
+        tpu, car, holes, cells, seatinfo = pickle.load(open(cache, "rb"))
+        tpu = {p: Manifold(m) for p, m in tpu.items()}
+        car = {p: Manifold(m) for p, m in car.items()}
+        print("carrier: reused the last run's bowl and TPU (--reuse-carrier)")
+    else:
+        tpu, car, holes, cells, seatinfo = CR.build(tiles, plans)
+        pickle.dump(({p: m.to_mesh() for p, m in tpu.items()}, {p: m.to_mesh() for p, m in car.items()},
+                     holes, cells, seatinfo), open(cache, "wb"))
+    seat = seatinfo[0]
+    # cable guide loops on the bowl pieces' underside (cable_guides.py)
+    import cable_guides as CG
+    Dfn, surf_ = CR.bottom_depth(tiles, plans, seat)
+    under_ = lambda x, z: surf_.y(x, z) - Dfn(np.hypot(x, z))
+    car = CG.add(car, tiles, plans, under_)
+    # how the bowl pieces join (owner's choice, 5 Dec, option A): pins + splice plates + epoxy
+    import bowl_joints as BJ
+    import wall as WL
+    R_ = CG.routes(tiles, plans, under_)
+    avoid = [r["drop"][[0, 2]] for r in R_.values()] + [st[0] for st in CG.loop_sites(R_)]
+    if os.path.exists(os.path.join(HERE, "wall_screws.json")):
+        avoid += [np.array(sc["xyz"])[[0, 2]] for sc in json.load(open(os.path.join(HERE, "wall_screws.json")))]
+    for th in WL.HOOK_THETA:
+        avoid.append(241.0 * np.array([np.cos(np.radians(th)), np.sin(np.radians(th))]))
+    car, plates, pins = BJ.build(car, CR.plan_cells(), under_, avoid)
+    jdir = os.path.join(HERE, "print", "bowl_joints")
+    nb = BJ.export(plates, jdir)
+    to_trimesh(Manifold.batch_boolean([m for _, m in plates], OpType.Add)).export(os.path.join(jdir, "plates_world.glb"))
+    to_trimesh(Manifold.batch_boolean(pins, OpType.Add)).export(os.path.join(jdir, "pins_world.glb"))
+    print(f"  splice plates: {nb} bed(s) in print/bowl_joints/")
+    for sub in ("tpu", "carrier"):
+        os.makedirs(os.path.join(HERE, "print", sub), exist_ok=True)
+    tmap = {t["pad"]: t for t in tiles}
+    print(f"\ncarrier (option B): shell {CR.CARRIER_MIN:.0f} mm at its thinnest down to a common underside, {CR.TPU_T:.0f} mm TPU, one piece per pad, prints seat down")
+    tot = 0
+    for p in tmap:
+        if only and p not in only:
+            continue
+        t = tmap[p]
+        loc = CR.to_local_fn(t)
+        # seat down: (a, b, h) -> (a, -b, seat - h), a 180 deg turn about a
+        pc = car[p].warp_batch(lambda V: (lambda L: np.c_[L[:, 0], -L[:, 1], seat[p] - L[:, 2]])(loc(V)))
+        pc, dims = print_pose(pc)
+        tp = tpu[p].warp_batch(lambda V: (lambda L: np.c_[L[:, 0], L[:, 1], L[:, 2] - seat[p]])(loc(V)))
+        tp, _ = print_pose(tp)
+        to_trimesh(pc).export(os.path.join(HERE, "print", "carrier", f"carrier_{p}.3mf"))
+        to_trimesh(tp).export(os.path.join(HERE, "print", "tpu", f"tpu_{p}.3mf"))
+        if plans[p]["under"]:      # loose TPU puck for the tile's piezo pocket
+            r, h0, h1 = CR.post_dims(plans[p], seat[p])
+            to_trimesh(Manifold.cylinder(h1 - h0, r, r, 48)).export(os.path.join(HERE, "print", "tpu", f"puck_{p}.3mf"))
+        ov = CR.overhangs(car[p], t, seat[p])
+        tot += pc.volume() / 1000
+        notes = []
+        if max(dims[:2]) > BED:
+            notes.append("TOO BIG FOR THE BED")
+        if ov > 20:
+            notes.append(f"overhang {ov:.0f} mm2")
+        below, tov = CR.tray_print(tpu[p], t, seat[p])
+        if below > 0.2:
+            notes.append(f"TPU fin {below:.1f} mm below its sheet")
+        if tov > 20:
+            notes.append(f"TPU overhang {tov:.0f} mm2")
+        print(f"  {p:4s} carrier {dims[0]:4.0f} x {dims[1]:4.0f} x {dims[2]:3.0f} mm  {pc.volume() / 1000:5.1f} cm3  "
+              f"TPU {tp.volume() / 1000:4.1f} cm3  {'; '.join(notes)}")
+    print(f"  carrier total {tot:.0f} cm3 (solid; about {tot * PLA_DENSITY * 0.45:.0f} g PLA at 4 walls + 15% infill)")
+    rows = CR.joint_report(tiles, cells, seatinfo)
+    weak = [r for r in rows if r[3] < 4.0]
+    med = np.median([r[4] for r in rows])
+    print(f"  {len(rows)} glued joints between carrier pieces; glue face height median {med:.1f} mm")
+    for p, q, ln, mn, md in sorted(weak, key=lambda r: r[3])[:10]:
+        print(f"    thin joint {p}-{q}: {ln:.0f} mm long, face {mn:.1f} mm at its thinnest (median {md:.1f})")
+    return {p: {"tpu": tpu[p], "carrier": car[p]} for p in tmap if not only or p in only}
 
 
 if __name__ == "__main__":
