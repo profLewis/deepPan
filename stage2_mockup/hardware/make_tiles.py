@@ -844,14 +844,27 @@ def build_carrier(tiles, plans, only):
     cache = os.path.join(HERE, "print", "carrier_cache.pkl")
     if "--reuse-carrier" in sys.argv and os.path.exists(cache):
         # the slow part (bowl + TPU booleans) from the last full run, as meshes
-        tpu, car, holes, cells, seatinfo = pickle.load(open(cache, "rb"))
-        tpu = {p: Manifold(m) for p, m in tpu.items()}
-        car = {p: Manifold(m) for p, m in car.items()}
+        # plain data only (Manifold meshes, CrossSections and functions don't pickle)
+        from manifold3d import Mesh, CrossSection
+        d = pickle.load(open(cache, "rb"))
+        back = lambda vt: Manifold(Mesh(vert_properties=np.asarray(vt[0], np.float32), tri_verts=np.asarray(vt[1], np.uint32)))
+        tpu = {p: back(v) for p, v in d["tpu"].items()}
+        car = {p: back(v) for p, v in d["car"].items()}
+        holes = {p: CrossSection(v) for p, v in d["holes"].items()}
+        cells, seat = d["cells"], d["seat"]
+        Dfn0, surf0 = CR.bottom_depth(tiles, plans, seat)
+        bottom = lambda x, z: surf0.y(np.atleast_1d(x), np.atleast_1d(z))[0] - Dfn0(np.hypot(x, z))
+        seatinfo = (seat, bottom, Dfn0)
         print("carrier: reused the last run's bowl and TPU (--reuse-carrier)")
     else:
         tpu, car, holes, cells, seatinfo = CR.build(tiles, plans)
-        pickle.dump(({p: m.to_mesh() for p, m in tpu.items()}, {p: m.to_mesh() for p, m in car.items()},
-                     holes, cells, seatinfo), open(cache, "wb"))
+        try:
+            arr = lambda m: (lambda g: (np.asarray(g.vert_properties)[:, :3].copy(), np.asarray(g.tri_verts).copy()))(m.to_mesh())
+            pickle.dump(dict(tpu={p: arr(m) for p, m in tpu.items()}, car={p: arr(m) for p, m in car.items()},
+                             holes={p: h.to_polygons() for p, h in holes.items()}, cells=cells, seat=seatinfo[0]),
+                        open(cache, "wb"))
+        except Exception as e:                 # a cache that can't be written must not stop the build
+            print(f"carrier: cache not saved ({e})")
     seat = seatinfo[0]
     # cable guide loops on the bowl pieces' underside (cable_guides.py)
     import cable_guides as CG
