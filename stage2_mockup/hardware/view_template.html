@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>deepPan construction view</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Template for make_view.py, which fills in the parts table and the packed geometry below. */
+:root{color-scheme:light dark;--bg:light-dark(#eef0f2,#15181c);--panel:light-dark(#ffffff,#1e2329);--ink:light-dark(#15181c,#e8eaed);--mute:light-dark(#5b636d,#9aa3ad);--line:light-dark(#d6dae0,#2c333b);--brass:#c9a227;--stage:light-dark(#dfe3e8,#0f1215)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+header{padding:20px max(3vw,16px) 12px;display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline}
+h1{font-size:clamp(24px,3vw,34px);line-height:1.05;margin:0;font-weight:700;text-wrap:balance}
+header p{margin:0;color:var(--mute);max-width:70ch}
+main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:0;border-top:1px solid var(--line)}
+#stage{position:relative;height:calc(100vh - 110px);min-height:480px;background:var(--stage)}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#status{position:absolute;left:16px;top:14px;font-size:14px;color:var(--mute);pointer-events:none}
+#pick{position:absolute;left:16px;bottom:14px;background:var(--panel);border:1px solid var(--line);padding:8px 12px;border-radius:6px;font-size:14px;max-width:min(420px,80%);display:none}
+aside{background:var(--panel);border-left:1px solid var(--line);padding:16px 18px;overflow-y:auto;height:calc(100vh - 110px);min-height:480px}
+aside h2{font-size:13px;font-weight:600;color:var(--mute);margin:18px 0 8px}
+aside h2:first-child{margin-top:0}
+label.row{display:flex;align-items:center;gap:10px;min-height:36px;cursor:pointer;font-size:15px}
+label.row input{width:18px;height:18px;accent-color:var(--brass)}
+.sw{width:14px;height:14px;border-radius:3px;flex:none;border:1px solid rgba(0,0,0,.25)}
+.n{margin-left:auto;color:var(--mute);font-variant-numeric:tabular-nums;font-size:14px}
+input[type=range]{width:100%;accent-color:var(--brass);height:36px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-height:40px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:6px;font:inherit;font-size:14px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--brass);border-color:var(--brass);color:#15181c;font-weight:600}
+button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.note{font-size:14px;color:var(--mute);margin:6px 0}
+.note b{color:var(--ink);font-weight:600}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}#stage{height:62vh;min-height:360px}aside{height:auto;border-left:0;border-top:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>How the tenor pan goes together</h1>
+  <p>Every printed part of the stage 2 pan, placed on the drum. Drag to turn, scroll to zoom, slide to pull each pad’s stack apart.</p>
+</header>
+<main>
+  <div id="stage"><div id="status">Building the model…</div><div id="pick"></div></div>
+  <aside>
+    <h2>Explode</h2>
+    <input id="explode" type="range" min="0" max="1" step="0.01" value="0.35" aria-label="Explode distance">
+    <div class="seg" style="margin-top:4px"><button id="b-closed">Together</button><button id="b-open">Apart</button><button id="b-view">Reset view</button></div>
+    <h2>Rings</h2>
+    <div class="seg" id="rings"><button data-r="all" aria-pressed="true">All</button><button data-r="outer">Outer</button><button data-r="central">Central</button><button data-r="inner">Inner</button></div>
+    <h2>Layers, top to bottom</h2>
+    <div id="layers"></div>
+    <h2>Each pad, top to bottom</h2>
+    <p class="note"><b>TPU top layer</b> (1.5 mm, printed flat, glued on): what the stick hits. Level with the playing surface, so the whole top is soft TPU. The punch marks along each note’s groove (taken from the scan) are dented into it.</p>
+    <p class="note"><b>Skin (PLA)</b>: the note’s shape, stiff, so a hit anywhere on the pad bends the piezo. The piezo is glued into a pocket in its underside, 2 mm below its top. Magnets hold it to the tile; 2 dowel pins locate it.</p>
+    <p class="note"><b>Tile (ePLA-LW)</b>: flat, carries the circuit in a cavity closed by the lid. It sits loose in its tray, so it lifts out to reach the lid.</p>
+    <p class="note"><b>TPU tray</b>: a soft sheet under the tile that isolates each pad, with a pocket for the lid, a post pressing the piezo up into the skin, and the grooves between pads (2.4 mm) filled level with the top. Nowhere thinner than 1.2 mm; deeper down, where neighbouring pads close in, the groove is left as air.</p>
+    <p class="note"><b>Bowl piece (PLA)</b>: one per pad, epoxied edge to edge into a solid, heavy bowl. One 6 mm hole per pad for its cable. Loops moulded on the underside, every 50 mm along each cable’s route, keep the cables tidy on their way to the hub. The outer pieces rest on the wall’s ledge and screw to it from below (M3 into heat-set inserts).</p>
+    <p class="note"><b>Wall and rim (PLA)</b>: 8 segments printed upright, pinned and epoxied into a ring. Inside, a ledge follows the bowl’s underside and carries it. Two bosses take the stand’s hooks (the bowl has a pocket for each hook tip). One segment has the opening for the control box.</p>
+    <p class="note"><b>Electronics</b>: each pad’s circuit sits on its lid. Two wires, signal (ring colour) and ground (black), drop through the bowl’s wire hole and runs along its underside to the hub at the centre: 3 mux boxes, one per ring. Each signal wire goes to its own mux channel; the grounds all join a bus bar on the box. The <b>control box</b> (Pico 2 on a Pico Audio board, 40 mm 3 W speaker, ELEGOO 0.96 in OLED and a menu knob on its front, 2000 mAh LiPo with a PowerBoost charger, so it runs on battery or plugged in; the Pico’s USB gives MIDI to a computer) sits in the opening in the drum’s side on 2 rails, front flush with the outside, and slides out to sit beside the drum on its 9-core lead (GX16-10 plug). Nothing hangs below the drum.</p>
+    <h2>Not in the model yet</h2>
+    <p class="note">The circuit parts on the lids, and a bottom cover. The ghosts are the scanned drum (playing surface, rim and wall, off by default) and the stand’s hooks.</p>
+  </aside>
+</main>
+<script type="application/json" id="meta">__META__</script>
+<script type="application/octet-stream" id="geo">__GEO__</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from "three";
+import {OrbitControls} from "three/addons/controls/OrbitControls.js";
+{
+const KINDS = [
+  {k:"top", name:"TPU top layers", c:"#8a6fc4", off:95, on:true},
+  {k:"skin", name:"Skins (PLA)", c:"#ece6d6", off:70, on:true},
+  {k:"magnet_skin", name:"Magnets in skins", c:"#c3c9d1", off:70, on:true, metal:true},
+  {k:"piezo", name:"Piezo discs (in the skin)", c:"#c9a227", off:70, on:true, metal:true},
+  {k:"ceramic", name:"Piezo ceramic", c:"#f4f3ee", off:70, on:true},
+  {k:"dowel", name:"Dowels 3 × 6", c:"#8f99a4", off:35, on:true, metal:true},
+  {k:"magnet", name:"Magnets in tiles", c:"#c3c9d1", off:0, on:true, metal:true},
+  {k:"tile", name:"Tiles (ePLA-LW)", c:"#6d8496", off:0, on:true},
+  {k:"lid", name:"Lids with circuit (ePLA-LW)", c:"#aab6c2", off:-30, on:true},
+  {k:"tpu", name:"TPU trays, posts, groove fill", c:"#6b4fa8", off:-60, on:true},
+  {k:"carrier", name:"Bowl pieces (PLA)", c:"#565e68", off:-110, on:true},
+  {k:"wire_outer", name:"Cables, outer ring", c:"#d9534f", off:0, on:true},
+  {k:"wire_central", name:"Cables, central ring", c:"#3b82c4", off:0, on:true},
+  {k:"wire_inner", name:"Cables, inner ring", c:"#3a9d5d", off:0, on:true},
+  {k:"mux", name:"Hub: 3 mux boxes and rails", c:"#2f3740", off:0, on:true},
+  {k:"board", name:"Mux boards (CD74HC4067)", c:"#2563eb", off:0, on:true},
+  {k:"pico", name:"Pico 2", c:"#15803d", off:0, on:true},
+  {k:"amp", name:"Pico Audio board (DAC + amp)", c:"#7c3aed", off:0, on:true},
+  {k:"battery", name:"LiPo 2000 mAh (option)", c:"#a3a3a3", off:0, on:true},
+  {k:"charger", name:"PowerBoost 1000C charger", c:"#1d4ed8", off:0, on:true},
+  {k:"speaker", name:"Speaker 40 mm, 3 W", c:"#111827", off:0, on:true},
+  {k:"wire_gnd", name:"Ground wires (GND)", c:"#111111", off:0, on:true},
+  {k:"bus", name:"Ground bus bars", c:"#b45309", off:0, on:true, metal:true},
+  {k:"ctrl", name:"Control box", c:"#374151", off:0, on:true},
+  {k:"display", name:"Display (0.96 in OLED)", c:"#0ea5e9", off:0, on:true},
+  {k:"knob", name:"Menu knob (EC11 encoder)", c:"#d4d4d8", off:0, on:true},
+  {k:"usb", name:"Lead, hub to control box (9-core)", c:"#e5e7eb", off:0, on:true},
+  {k:"socket", name:"Sockets: USB-C, GX16-10", c:"#9ca3af", off:0, on:true, metal:true},
+  {k:"bolt", name:"Hub screws M3", c:"#6f7983", off:0, on:true, metal:true},
+  {k:"hook", name:"Stand hooks (scan)", c:"#3d4650", off:0, on:true, metal:true},
+  {k:"surface", name:"Scan: playing surface", c:"#d8b45e", off:0, on:false, ghost:.18},
+  {k:"wallp", name:"Wall and rim (8 printed segments)", c:"#b9b2a3", off:0, on:true},
+  {k:"rail", name:"Control box rails", c:"#6b7280", off:0, on:true},
+  {k:"wall", name:"Scan: rim and wall", c:"#9aa3ad", off:0, on:false, ghost:.22},
+];
+const KMAP = Object.fromEntries(KINDS.map(k=>[k.k,k]));
+const stage = document.getElementById("stage"), status = document.getElementById("status"), pickBox = document.getElementById("pick");
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 5, 5000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+const home = () => { camera.position.set(0, 520, 560); controls.target.set(0, -30, 0); controls.update(); };
+home();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x3a4048, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(300, 600, 200); scene.add(sun);
+const fill = new THREE.DirectionalLight(0xffffff, 0.5); fill.position.set(-400, -200, -300); scene.add(fill);
+
+const meshes = [];
+let ring = "all";
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function resize(){ const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+const ro = new ResizeObserver(resize); ro.observe(stage); resize();
+
+function b64ToBuf(s){
+  const b = atob(s.replace(/\s+/g, "")), out = new Uint8Array(b.length);
+  for(let i = 0; i < b.length; i++) out[i] = b.charCodeAt(i);
+  return out.buffer;
+}
+function setExplode(t){
+  for(const m of meshes){ const d = KMAP[m.userData.kind].off * t; m.position.set(m.userData.n[0]*d, m.userData.n[1]*d, m.userData.n[2]*d); }
+}
+function applyVisibility(){
+  for(const m of meshes){ const k = KMAP[m.userData.kind];
+    m.visible = k.on && (ring === "all" || !m.userData.ring || m.userData.ring === ring); }
+}
+
+function buildLayers(counts){
+  const el = document.getElementById("layers");
+  el.innerHTML = KINDS.map(k => `<label class="row"><input type="checkbox" data-k="${k.k}" ${k.on ? "checked" : ""}><span class="sw" style="background:${k.c}"></span>${k.name}<span class="n">${counts[k.k] && !k.ghost ? counts[k.k] : ""}</span></label>`).join("");
+  el.addEventListener("change", e => { const k = KMAP[e.target.dataset.k]; if(k){ k.on = e.target.checked; applyVisibility(); } });
+}
+
+const KIND_TEXT = {top:"TPU top layer (1.5 mm, glued on the skin)", tile:"tile", lid:"lid (carries the circuit)", skin:"skin", piezo:"piezo disc, glued into the skin", ceramic:"piezo ceramic", magnet:"magnets in the tile", magnet_skin:"magnets in the skin", dowel:"dowels", tpu:"TPU: sheet under the tile, post behind the piezo, groove fill", carrier:"bowl piece: epoxied to its neighbours; the outer ones rest on the wall’s ledge and screw to it from below. Loops on its underside guide the cables to the hub", hook:"the stand’s hook, from the scan", wire_outer:"signal wire (SIG) to its channel on the outer-ring mux", wire_central:"signal wire (SIG) to its channel on the central-ring mux", wire_inner:"signal wire (SIG) to its channel on the inner-ring mux", wire_gnd:"ground wire (GND), beside each signal wire, to the ground bus on its mux box", bus:"ground bus bar on each mux box: every pad’s GND joins here, wired to the mux board’s GND", mux:"hub: 3 mux boxes (mux_box.scad) stacked on 4 × M3 under the bowl’s centre", ctrl:"control box: sits in an opening in the drum’s side on 2 rails, front flush with the outside; slides out to sit beside the drum on its lead", wallp:"wall and rim: 8 segments printed upright, pinned (3 × 6 mm) and epoxied; a ledge inside carries the bowl (M3 screws up into inserts in the outer bowl pieces); 2 bosses take the stand’s hooks; the control box opening", rail:"rails the control box slides on, screwed inside the wall", usb:"9-core lead from the hub to the control box: SIG × 3, S0–S3, 3V3, GND", amp:"Pico Audio board (DAC + amplifier) under the Pico: drives the speaker, 3.5 mm jack for headphones or an amp", battery:"2000 mAh LiPo (optional): hours of play on battery", charger:"PowerBoost 1000C: charges the LiPo from micro-USB and gives the Pico 5 V", speaker:"40 mm 3 W speaker behind the grille in the control box", display:"0.96 in 128 × 64 I2C OLED (ELEGOO, SSD1306) behind a window in the control box’s front: notes, levels, mode", knob:"menu knob: EC11 rotary encoder with push switch (turn to choose, press to select)", socket:"control box sockets: USB-C (power in, USB-MIDI to a computer) and GX16-10 for the lead from the hub", board:"16-channel mux board, one per ring", pico:"Raspberry Pi Pico 2: reads the 3 muxes on ADC0–ADC2", bolt:"M3 screws holding the hub stack to the bowl", surface:"scan: playing surface", wall:"scan: rim and wall"};
+const ray = new THREE.Raycaster(); let downAt = null;
+renderer.domElement.addEventListener("pointerdown", e => downAt = [e.clientX, e.clientY]);
+renderer.domElement.addEventListener("pointerup", e => {
+  if(!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2((e.clientX - r.left)/r.width*2 - 1, -(e.clientY - r.top)/r.height*2 + 1), camera);
+  const hit = ray.intersectObjects(meshes.filter(m => m.visible && !KMAP[m.userData.kind].ghost))[0];
+  if(!hit){ pickBox.style.display = "none"; return; }
+  const u = hit.object.userData;
+  pickBox.textContent = u.pad ? `${u.pad} (${u.ring} ring): ${KIND_TEXT[u.kind]}${u.count > 1 ? ", " + u.count : ""}` : KIND_TEXT[u.kind];
+  pickBox.style.display = "block";
+});
+
+const slider = document.getElementById("explode");
+let anim = null;
+function animateTo(v){
+  if(reduce){ slider.value = v; setExplode(v); return; }
+  const a = +slider.value, t0 = performance.now(); cancelAnimationFrame(anim);
+  const step = now => { const p = Math.min(1, (now - t0)/600), s = a + (v - a)*(1 - Math.pow(1 - p, 3)); slider.value = s; setExplode(s); if(p < 1) anim = requestAnimationFrame(step); };
+  anim = requestAnimationFrame(step);
+}
+slider.addEventListener("input", () => setExplode(+slider.value));
+document.getElementById("b-closed").addEventListener("click", () => animateTo(0));
+document.getElementById("b-open").addEventListener("click", () => animateTo(1));
+document.getElementById("b-view").addEventListener("click", home);
+document.getElementById("rings").addEventListener("click", e => {
+  const b = e.target.closest("button"); if(!b) return; ring = b.dataset.r;
+  for(const x of document.querySelectorAll("#rings button")) x.setAttribute("aria-pressed", x === b);
+  applyVisibility();
+});
+
+try{
+  const meta = JSON.parse(document.getElementById("meta").textContent);
+  const bin = b64ToBuf(document.getElementById("geo").textContent);
+  const Q = new Int16Array(bin, 0, meta.nverts*3), I = new Uint16Array(bin, meta.nverts*6, meta.nidx);
+  const mats = {}, counts = {}, seen = {};
+  for(const k of KINDS) mats[k.k] = new THREE.MeshStandardMaterial({color:k.c, metalness:k.metal ? .75 : .05, roughness:k.metal ? .35 : .7,
+    flatShading:!k.ghost, transparent:!!k.ghost, opacity:k.ghost || 1, depthWrite:!k.ghost, side:k.ghost ? THREE.DoubleSide : THREE.FrontSide,
+    polygonOffset:!!k.ghost, polygonOffsetFactor:2, polygonOffsetUnits:4});   // ghosts sit just behind the parts
+  for(const p of meta.parts){
+    const g = new THREE.BufferGeometry();
+    const pos = new Float32Array(p.nv*3), q = Q.subarray(p.v0*3, (p.v0 + p.nv)*3);
+    for(let i = 0; i < pos.length; i++) pos[i] = q[i] * meta.scale;
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.setIndex(new THREE.BufferAttribute(I.slice(p.i0, p.i0 + p.ni), 1));
+    if(KMAP[p.kind].ghost) g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mats[p.kind]);
+    m.userData = p; if(KMAP[p.kind].ghost) m.renderOrder = 2;
+    scene.add(m); meshes.push(m);
+    const key = p.kind + "/" + p.pad;                     // a part split into chunks counts once
+    if(p.pad && !seen[key]){ seen[key] = 1; counts[p.kind] = (counts[p.kind] || 0) + (p.count || 1); }
+  }
+  buildLayers(counts); applyVisibility(); setExplode(+slider.value);
+  status.textContent = "";
+}catch(err){ status.textContent = "Could not build the model: " + err.message; }
+
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+}
+</script>
+</body>
+</html>
