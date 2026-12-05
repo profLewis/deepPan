@@ -365,16 +365,19 @@ def plan_fixings(L):
     clamps = fps(grid_in(ring), 2, 2 * MAG_BOSS_R + 0.8)
     if len(clamps) < 2:
         L["warn"].append(f"only {len(clamps)} piezo-clamp magnets fit")
-    # rim magnets: about every MAG_PITCH, at least MAG_MIN, near the edge and spread out
-    band = ok_mag.intersection(cell.exterior.buffer(pr + 3.0))
-    n = max(MAG_MIN, int(np.ceil(cell.exterior.length / MAG_PITCH)))
-    mags = fps(grid_in(band), n, 2 * MAG_BOSS_R + 0.8, fixed=clamps)
-    # 2 locating pins, on their own columns, as far apart as possible
+    # 2 locating pins next, on their own columns, as far apart as possible: they come before the
+    # rim magnets so a small pad never ends up with 1 (5 Dec: I0 did)
     taken2 = taken
-    for q in clamps + mags:
+    for q in clamps:
         taken2 = taken2.union(Point(q).buffer(MAG_BOSS_R + 0.4))
     ok_pin = cell.buffer(-(PIN[0] / 2 + 1.0)).difference(Point(pz).buffer(L["seat_r"] + PIN[0] / 2 + 0.8)).difference(taken2.buffer(PIN_BOSS_R - PIN[0] / 2))
     pins = fps(grid_in(ok_pin), 2, 10.0)
+    # rim magnets: about every MAG_PITCH, at least MAG_MIN, near the edge and spread out
+    for q in pins:
+        ok_mag = ok_mag.difference(Point(q).buffer(PIN_BOSS_R + 0.4 + MAG_BOSS_R - pr))
+    band = ok_mag.intersection(cell.exterior.buffer(pr + 3.0))
+    n = max(MAG_MIN, int(np.ceil(cell.exterior.length / MAG_PITCH)))
+    mags = fps(grid_in(band), n, 2 * MAG_BOSS_R + 0.8, fixed=clamps)
     if len(pins) < 2:
         L["warn"].append("fewer than 2 locating pins")
     return dict(lid=lid, lid_uv=lid_uv, lid_h=lid_h, clamps=clamps, mags=mags, pins=pins)
@@ -853,7 +856,23 @@ def build_carrier(tiles, plans, only):
     # cable guide loops on the bowl pieces' underside (cable_guides.py)
     import cable_guides as CG
     Dfn, surf_ = CR.bottom_depth(tiles, plans, seat)
-    car = CG.add(car, tiles, plans, lambda x, z: surf_.y(x, z) - Dfn(np.hypot(x, z)))
+    under_ = lambda x, z: surf_.y(x, z) - Dfn(np.hypot(x, z))
+    car = CG.add(car, tiles, plans, under_)
+    # how the bowl pieces join (owner's choice, 5 Dec, option A): pins + splice plates + epoxy
+    import bowl_joints as BJ
+    import wall as WL
+    R_ = CG.routes(tiles, plans, under_)
+    avoid = [r["drop"][[0, 2]] for r in R_.values()] + [st[0] for st in CG.loop_sites(R_)]
+    if os.path.exists(os.path.join(HERE, "wall_screws.json")):
+        avoid += [np.array(sc["xyz"])[[0, 2]] for sc in json.load(open(os.path.join(HERE, "wall_screws.json")))]
+    for th in WL.HOOK_THETA:
+        avoid.append(241.0 * np.array([np.cos(np.radians(th)), np.sin(np.radians(th))]))
+    car, plates, pins = BJ.build(car, CR.plan_cells(), under_, avoid)
+    jdir = os.path.join(HERE, "print", "bowl_joints")
+    nb = BJ.export(plates, jdir)
+    to_trimesh(Manifold.batch_boolean([m for _, m in plates], OpType.Add)).export(os.path.join(jdir, "plates_world.glb"))
+    to_trimesh(Manifold.batch_boolean(pins, OpType.Add)).export(os.path.join(jdir, "pins_world.glb"))
+    print(f"  splice plates: {nb} bed(s) in print/bowl_joints/")
     for sub in ("tpu", "carrier"):
         os.makedirs(os.path.join(HERE, "print", sub), exist_ok=True)
     tmap = {t["pad"]: t for t in tiles}

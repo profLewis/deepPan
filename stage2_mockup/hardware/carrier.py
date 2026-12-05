@@ -42,7 +42,9 @@ OWNER_ORDER = ("outer", "central", "inner")   # who takes the groove fill along 
 GROOVE_REACH = 9.0   # how far past its outline a tray reaches for groove fill (widest groove ~7)
 LEFTOVER = [0.0]
 FILL_MIN = 1.2       # thinnest TPU groove fill kept (3 perimeters of a 0.4 nozzle); thinner -> air
-THIN_CUT = [0.0]     # volume of fill left as air for being thinner than FILL_MIN     # groove fill no tray could take (mm3): should be ~0
+THIN_CUT = [0.0]     # volume of fill left as air for being thinner than FILL_MIN
+SLIVERS = [(0, 0.0)]  # (count, volume) of slivers dropped from the groove fill
+SLIVER = 5.0         # mm3: groove-fill bits smaller than this, cut off from every tray, are dropped     # groove fill no tray could take (mm3): should be ~0
 POST_R = 5.0         # TPU post / puck behind the piezo: radius (presses the ceramic's centre)
 PRELOAD = 0.5        # the post stands this far past the disc's back face (soft TPU squeezes)
 
@@ -85,7 +87,7 @@ def plan_prism(poly, y0=-250.0, y1=150.0):
 
 def local_slab(cs, h0, h1, t):
     """Pad-frame prism over a CrossSection (pad (a, b) coordinates), h0..h1, placed in the drum."""
-    m = cs.extrude(h1 - h0).translate((0, 0, h0)).refine_to_length(8.0)
+    m = cs.extrude(h1 - h0).translate((0, 0, h0))   # no refine: the warp is rigid, and refining made coincident walls mismatch (5 Dec: confetti)
     f = to_world_fn(t)
     return m.warp_batch(lambda V: f(V))
 
@@ -186,6 +188,13 @@ def build(tiles, plans):
     cells = plan_cells()
     tmap = {t["pad"]: t for t in tiles}
     seat = {p: -(plans[p]["H"] + TPU_T) for p in tmap}
+    import time as _time
+    _t0 = [_time.time()]
+
+    def _t(what):                                   # progress and timing of each stage
+        now = _time.time()
+        print(f"  carrier: {what} ({now - _t0[0]:.0f} s)", flush=True)
+        _t0[0] = now
     Dfn, surf = bottom_depth(tiles, plans, seat)
     above_bottom = heightfield(lambda x, z: surf.y(x, z) - Dfn(np.hypot(x, z)), True)
     below_surface = heightfield(lambda x, z: surf.y(x, z), False)
@@ -203,6 +212,7 @@ def build(tiles, plans):
         ex = L["to_pan"](CAV_OUT_U + WIRE_HOLE_R - 1.0, 0.0)
         hole_col[p] = (local_slab(holes[p], seat[p] - 0.01, -L["H"], t)
                        + local_slab(cs_poly(Point(*ex).buffer(WIRE_HOLE_R, 32)), seat[p] - 120.0, -L["H"], t))
+    _t("pads and keep-outs")
     pads_all = Manifold.batch_boolean(list(keep_pad.values()), __import__("manifold3d").OpType.Add)
     tpu, carrier = {}, {}
     for p, t in tmap.items():
@@ -247,15 +257,18 @@ def build(tiles, plans):
             else:
                 print(f"  bowl {p}: a {bit.volume():.0f} mm3 bit is LOOSE (dropped)")
     carrier_all = Manifold.batch_boolean(list(carrier.values()), __import__("manifold3d").OpType.Add)
+    _t("bowl pieces")
     # all the TPU there is: between bowl and playing surface, not pads, not bowl, not lid holes
     fill = below_surface ^ above_bottom ^ plan_prism(Point(0, 0).buffer(R_OUT, 128))
     fill = fill - carrier_all - pads_all
     fill = fill - HOOK_CUT
     fill = fill - Manifold.batch_boolean(list(hole_col.values()), __import__("manifold3d").OpType.Add)
+    _t("fill")
     # 1) each pad's sheet: under its own outline, seat to tile
-    sheet = {p: fill ^ local_slab(cs_poly(plans[p]["cell"].buffer(KEEP_CLEAR, join_style=2)), seat[p] - 1, -plans[p]["H"], t)
+    sheet = {p: fill ^ local_slab(cs_poly(plans[p]["cell"].buffer(KEEP_CLEAR, join_style=2)), seat[p] - 1, -plans[p]["H"] + 1.0, t)   # +1: no face coplanar with the pad bottom (5 Dec: 1500 zero-volume slivers per pad)
              for p, t in tmap.items()}
     grooves = fill - Manifold.batch_boolean(list(sheet.values()), __import__("manifold3d").OpType.Add)
+    _t("sheets and grooves")
     # 1b) no TPU thinner than FILL_MIN: where two pads come closer than that (below the surface,
     #     where their tilts converge) the groove is left as air, which isolates them just as well.
     #     A point is in that zone if it is within FILL_MIN/2 of both pads.
@@ -273,29 +286,55 @@ def build(tiles, plans):
         tz = Manifold.batch_boolean(thin, __import__("manifold3d").OpType.Add)
         THIN_CUT[0] = (grooves ^ tz).volume()
         grooves = grooves - tz
+    _t("thin fill removed")
     # 2) each groove goes WHOLE to one tray (a half-groove fin would be < 1 mm thick in places):
     #    pads in OWNER_ORDER take the grooves along their sides; later pads take what is left
     order = sorted(tmap, key=lambda p: (OWNER_ORDER.index(tmap[p]["ring"]), int(p[1:])))
     reach = {p: local_slab(cs_poly(plans[p]["cell"].buffer(GROOVE_REACH, join_style=2)), seat[p] - 30, 60.0, tmap[p])
              for p in tmap}
-    # each pad clips its own grooves (small booleans), minus what earlier pads' reach took
-    _overlap = _bbox_overlap
-    claimed, strays = [], []
+    # ownership decided in PLAN with 2D shapes: each pad, in order, claims its plan cell + reach,
+    # less what earlier pads claimed; then one cut of the groove fill per pad. (5 Dec: handing
+    # every sliver on to the next pad one boolean at a time took over an hour.)
+    from shapely.ops import unary_union
+    claimed = None
+    loose = []
+    LEFTOVER[0] = 0.0
     for p in order:
-        g = grooves ^ reach[p]
-        for q in claimed:
-            if _overlap(g, reach[q]):
-                g = g - reach[q]
-        for s_ in [s_ for s_ in strays if _overlap(s_, reach[p])]:
-            strays.remove(s_)
-            g = g + s_
-        tray = sheet[p] + g
-        # keep what is joined to the sheet; strays go to a later pad
-        parts = sorted(tray.decompose(), key=lambda m: -m.volume())
-        tpu[p] = parts[0] if parts else tray
-        strays += parts[1:]
-        claimed.append(p)
-    LEFTOVER[0] = sum(s_.volume() for s_ in strays)
+        own = cells[p].buffer(GROOVE_REACH, join_style=2)
+        if claimed is not None:
+            own = own.difference(claimed)
+        claimed = own if claimed is None else unary_union([claimed, own])
+        polys = [g_ for g_ in getattr(own, "geoms", [own]) if g_.geom_type == "Polygon" and g_.area > 0.5]
+        _a = _time.time()
+        g = (grooves ^ Manifold.batch_boolean([plan_prism(g_) for g_ in polys], __import__("manifold3d").OpType.Add)
+             if polys else Manifold())
+        _nt = g.num_tri()
+        _b = _time.time()
+        parts = sorted((sheet[p] + g).decompose(), key=lambda m: -m.volume())
+        print(f"    {p}: cut {_b - _a:.1f} s ({_nt} tri), join+split {_time.time() - _b:.1f} s, {len(parts)} parts", flush=True)
+        tpu[p] = parts[0] if parts else sheet[p]
+        loose += [m for m in parts[1:] if m.volume() >= SLIVER]
+    # pieces not joined to their own tray: offer each to every tray whose box it overlaps, in one
+    # union per tray, then split each tray once and keep its main body (5 Dec: a split check per
+    # piece per tray was most of the hour). Whatever joins no tray is reported as LEFTOVER.
+    offers = {q: [] for q in tpu}
+    for m in loose:
+        for q in tpu:
+            if _bbox_overlap(m, tpu[q]):
+                offers[q].append(m)
+    taken = set()
+    for q, ms in offers.items():
+        if not ms:
+            continue
+        parts = sorted(Manifold.batch_boolean([tpu[q]] + ms, __import__("manifold3d").OpType.Add).decompose(),
+                       key=lambda m: -m.volume())
+        tpu[q] = parts[0]
+        v0 = tpu[q].volume()
+        for m in ms:                       # joined if the main body grew by about its volume
+            taken.add(id(m)) if (parts[0] ^ m).volume() > 0.5 * m.volume() else None
+    LEFTOVER[0] = sum(m.volume() for m in loose if id(m) not in taken)
+    SLIVERS[0] = (len(loose), LEFTOVER[0])
+    _t("grooves shared out")
     # punch marks along the grooves (groove_lines.py) where they cross the groove fill
     import groove_lines as GL
     dents = [GL.dent(q) for q in GL.load()]

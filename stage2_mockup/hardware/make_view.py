@@ -340,8 +340,9 @@ def main():
         c = np.asarray(L["to_pan"](CR.CAV_OUT_U + CR.WIRE_HOLE_R - 1.0, 0.0), float)   # the bowl's wire hole
         lids[t["pad"]] = to_world(t, [[c[0], c[1], -L["H"] - 0.5]])[0]
     hub_parts, wires = electronics(tiles, lids, np.vstack(bowl))
-    for name, kind in (("wall_world.glb", "wallp"), ("rails_world.glb", "rail")):
-        f = os.path.join(HERE, "print", "wall", name)
+    for sub, name, kind in (("wall", "wall_world.glb", "wallp"), ("wall", "rails_world.glb", "rail"),
+                            ("bowl_joints", "plates_world.glb", "plate"), ("bowl_joints", "pins_world.glb", "pin")):
+        f = os.path.join(HERE, "print", sub, name)
         if os.path.exists(f):
             g = trimesh.load(f, force="mesh", process=False)
             add("", kind, g.vertices, g.faces)
