@@ -4,18 +4,19 @@
 // No IMU library: the LSM6DS3TR-C is driven by register over Wire1 at 400 kHz, as in M1.
 //
 //  * Advertises as TenorStick-L (note 60) or TenorStick-R (note 62), MIDI channel 1.
-//  * Accel +-16 g and gyro +-2000 dps, both 833 Hz (the brief had the gyro off; it is on so
-//    the stick knows its orientation at impact, which is how it will later pick the note).
-//  * Mahony orientation filter at 833 Hz; gyro bias measured at boot and tracked when still.
-//  * Hit: net acceleration (gravity removed using the orientation) above 2.8 g; peak over a
-//    3.5 ms window -> velocity 20-127; 35 ms retrigger lockout; Note Off after 25 ms.
-//  * Each hit also notifies a 25-byte HitDetail on a custom characteristic: timestamp, note,
-//    velocity, peak net g, peak gyro, orientation quaternion and gyro vector at the trigger,
-//    and samples missed. The host uses these for note-by-orientation and drift (M5, M6).
-//  * Low latency: 833 Hz polling with one 12-byte burst read (~0.4 ms), 7.5 ms connection
-//    interval requested, Note On sent the moment the 3.5 ms window closes (before anything
-//    else), no serial output unless DEBUG_SERIAL. Trigger-to-radio ~4-5 ms + the host's
-//    connection interval (macOS/iOS usually grant 11.25-15 ms to MIDI peripherals).
+//  * Accel +-16 g and gyro +-2000 dps, both 1.66 kHz (the brief had the gyro off at 833 Hz;
+//    it is on so the stick knows its swing speed and its orientation at impact).
+//  * Mahony orientation filter at 1.66 kHz; gyro bias measured at boot and tracked when still.
+//  * Hit: net acceleration (gravity removed using the orientation) above 2.8 g. Note On goes
+//    out on that first sample, with velocity from the swing speed (peak |gyro| over the ~10 ms
+//    before impact), so there is no peak window to wait for. If the stick wasn't swinging
+//    (a tap), velocity falls back to the trigger sample's g. 35 ms lockout, Note Off at 25 ms.
+//  * 3.5 ms after the trigger a 27-byte HitDetail is notified on a custom characteristic:
+//    timestamp, note, velocity, peak net g and peak gyro over the window, pre-impact swing
+//    speed, orientation and gyro vector at the trigger, samples missed (for M5, M6, tuning).
+//  * Latency: trigger-to-radio < 1 ms (one 0.6 ms sample + ~0.4 ms read); 7.5 ms connection
+//    interval requested (macOS/iOS usually grant 11.25-15 ms to MIDI peripherals). Nothing
+//    is sent before the Note On; no serial output unless DEBUG_SERIAL.
 //  * BLE Battery Service, Device Information; shake-to-wake from System OFF after 3 min idle.
 //  * Charging: P0.13 (HICHG) is left alone -> 50 mA (0.5C for the 100 mAh 500839 cell).
 //    The power switch is in the battery lead, so it must be ON to charge.
@@ -37,17 +38,25 @@
 
 // ---------------- hit detection (brief) ----------------
 #define HIT_THRESH_G       2.8f              // net acceleration trigger
-#define PEAK_WINDOW_US     3500UL
+#define PEAK_WINDOW_US     3500UL            // HitDetail only: Note On doesn't wait for it
 #define LOCKOUT_MS         35UL
 #define NOTE_LEN_MS        25UL
 #define VEL_MIN            20
 #define VEL_MAX            127
-#define VEL_FULL_G         16.0f             // peak net g that gives VEL_MAX (sensor limit)
+#define VEL_FULL_G         16.0f             // tap fallback: trigger g that gives VEL_MAX
+#define SWING_MIN_DPS      150.0f            // swing speed -> VEL_MIN (below SWING_GATE: tap)
+#define SWING_MAX_DPS      1800.0f           // swing speed -> VEL_MAX (gyro limit 2000)
+#define SWING_GATE_DPS     60.0f
+#define PRE_N              16                // pre-impact history, 16 x 0.6 ms = 9.6 ms
+#define SAMPLE_PERIOD_S    (1.0f / 1666.0f)
 
 // ---------------- power ----------------
 #define SLEEP_TIMEOUT_MS   180000UL
 #define WAKE_THRESH_LSB    48                // x 2 g / 64 = 1.5 g (accel at +-2 g in sleep)
-#define DEBUG_SERIAL       0                 // 1: print each hit on USB serial
+#ifndef DEBUG_SERIAL
+#define DEBUG_SERIAL       0
+#endif
+//                 // 1: print each hit on USB serial
 
 // ---------------- LSM6DS3TR-C ----------------
 static const uint8_t IMU_ADDR    = 0x6A;
@@ -98,11 +107,12 @@ const uint8_t HIT_CHR_UUID[]  = {0x14, 0x12, 0x8A, 0x76, 0x04, 0xD1, 0x6C, 0x4F,
 BLEService        hitSvc(HIT_SVC_UUID);
 BLECharacteristic hitChr(HIT_CHR_UUID);
 
-struct __attribute__((packed)) HitDetail {   // 25 bytes (needs MTU > 23: most hosts negotiate)
-    uint32_t t_us;                           // micros() at the trigger
+struct __attribute__((packed)) HitDetail {   // 27 bytes (needs MTU > 23: most hosts negotiate)
+    uint32_t t_us;                           // 1 MHz timer at the trigger (wraps every 71 min)
     uint8_t  note, velocity;
     uint16_t peak_net_mg;                    // peak net acceleration, mg
     uint16_t peak_gyro_dps;                  // peak |gyro| over the window
+    uint16_t swing_dps;                      // peak |gyro| over the ~10 ms before the trigger
     int16_t  q[4];                           // orientation at the trigger, x 10000 (w x y z)
     int16_t  gyro_raw[3];                    // gyro at the trigger, 70 mdps / LSB
     uint8_t  missed;                         // IMU samples missed since the last hit (sat. 255)
@@ -131,6 +141,19 @@ static void mahony(float gx, float gy, float gz, float ax, float ay, float az, f
     q0 *= n; q1 *= n; q2 *= n; q3 *= n;
 }
 
+// ---------------- microsecond clock ----------------
+// The core's micros() only advances with the 1024 Hz RTOS tick (~0.98 ms steps), coarser than
+// the 0.6 ms sample period. TIMER3 free-runs at 1 MHz instead (TIMER0 belongs to the SoftDevice).
+static void usClockStart() {
+    NRF_TIMER3->TASKS_STOP = 1;
+    NRF_TIMER3->MODE = TIMER_MODE_MODE_Timer;
+    NRF_TIMER3->BITMODE = TIMER_BITMODE_BITMODE_32Bit;
+    NRF_TIMER3->PRESCALER = 4;               // 16 MHz / 2^4 = 1 MHz
+    NRF_TIMER3->TASKS_CLEAR = 1;
+    NRF_TIMER3->TASKS_START = 1;
+}
+static inline uint32_t usNow() { NRF_TIMER3->TASKS_CAPTURE[0] = 1; return NRF_TIMER3->CC[0]; }
+
 // ---------------- state ----------------
 uint32_t lastSampleUs = 0, bootMs = 0;
 uint32_t lastActivityMs = 0, lastBatMs = 0;
@@ -139,6 +162,8 @@ bool     noteOn = false, inWindow = false;
 uint32_t windowStartUs = 0;
 float    peakNet = 0, peakGyro = 0;
 uint8_t  missed = 0;
+float    preGyro[PRE_N] = {0};               // |gyro| history (ring)
+uint8_t  preIdx = 0;
 HitDetail hd;
 
 // ---------------- MIDI ----------------
@@ -208,8 +233,8 @@ void setup() {
     if (!ok) fail();
     writeReg(CTRL3_C, 0x01); delay(20);      // software reset (clears the sleep set-up)
     if (!writeReg(CTRL3_C, 0x44) ||          // BDU, IF_INC
-        !writeReg(CTRL1_XL, 0x74) ||         // 833 Hz, +-16 g
-        !writeReg(CTRL2_G, 0x7C)) fail();    // 833 Hz, +-2000 dps
+        !writeReg(CTRL1_XL, 0x84) ||         // 1.66 kHz, +-16 g
+        !writeReg(CTRL2_G, 0x8C)) fail();    // 1.66 kHz, +-2000 dps
     delay(100);
 
     // gyro bias: average 0.4 s (keep the stick still at power-on; tracked later anyway)
@@ -252,8 +277,9 @@ void setup() {
     Bluefruit.Advertising.start(0);
 
     digitalWrite(LED_GREEN, LOW); delay(120); digitalWrite(LED_GREEN, HIGH);
+    usClockStart();
     bootMs = lastActivityMs = millis();
-    lastSampleUs = micros();
+    lastSampleUs = usNow();
 }
 
 // ============================================================================
@@ -264,11 +290,11 @@ void loop() {
     if (readRegs(STATUS_REG, &st, 1) && (st & 0x03) == 0x03) {
         uint8_t r[12];
         if (readRegs(OUTX_L_G, r, 12)) {
-            uint32_t tUs = micros();
+            uint32_t tUs = usNow();
             float dt = (tUs - lastSampleUs) * 1e-6f;
             lastSampleUs = tUs;
-            if (dt > 0.0018f && missed < 255) missed++;       // > 1.5 periods: a sample was lost
-            if (dt > 0.02f) dt = 0.0012f;
+            if (dt > 1.5f * SAMPLE_PERIOD_S && missed < 255) missed++;   // a sample was lost
+            if (dt > 0.02f) dt = SAMPLE_PERIOD_S;
 
             int16_t graw[3] = {(int16_t)(r[0] | r[1] << 8), (int16_t)(r[2] | r[3] << 8), (int16_t)(r[4] | r[5] << 8)};
             float gx = graw[0] * DPS_PER_LSB - biasX, gy = graw[1] * DPS_PER_LSB - biasY, gz = graw[2] * DPS_PER_LSB - biasZ;
@@ -293,35 +319,47 @@ void loop() {
 
             if (gyroMag > 25.0f || net > 0.25f) lastActivityMs = nowMs;
 
-            if (!inWindow) {
-                if (net > HIT_THRESH_G && nowMs - lastTrigMs >= LOCKOUT_MS) {
-                    inWindow = true; windowStartUs = tUs; lastTrigMs = nowMs;
-                    peakNet = net; peakGyro = gyroMag;
-                    hd.t_us = tUs;
-                    hd.q[0] = q0 * 10000; hd.q[1] = q1 * 10000; hd.q[2] = q2 * 10000; hd.q[3] = q3 * 10000;
-                    hd.gyro_raw[0] = graw[0]; hd.gyro_raw[1] = graw[1]; hd.gyro_raw[2] = graw[2];
-                }
-            } else {
+            if (!inWindow && net > HIT_THRESH_G && nowMs - lastTrigMs >= LOCKOUT_MS) {
+                // velocity from the swing before impact: no waiting for the peak
+                float swing = 0;
+                for (uint8_t i = 0; i < PRE_N; i++) if (preGyro[i] > swing) swing = preGyro[i];
+                float f = (swing >= SWING_GATE_DPS)
+                    ? (swing - SWING_MIN_DPS) / (SWING_MAX_DPS - SWING_MIN_DPS)
+                    : (net - HIT_THRESH_G) / (VEL_FULL_G - HIT_THRESH_G);
+                f = constrain(f, 0.0f, 1.0f);
+                uint8_t vel = VEL_MIN + (uint8_t)(f * (VEL_MAX - VEL_MIN) + 0.5f);
+                hd.note = pickNote();
+                if (noteOn) midiSend(0x80, hd.note, 0);             // previous note still sounding
+                midiSend(0x90, hd.note, vel);                       // first thing out
+                noteOn = true; noteOffAtMs = nowMs + NOTE_LEN_MS;
+
+                inWindow = true; windowStartUs = tUs; lastTrigMs = nowMs;
+                peakNet = net; peakGyro = gyroMag;
+                hd.t_us = tUs; hd.velocity = vel;
+                hd.swing_dps = (uint16_t)swing;
+                hd.q[0] = q0 * 10000; hd.q[1] = q1 * 10000; hd.q[2] = q2 * 10000; hd.q[3] = q3 * 10000;
+                hd.gyro_raw[0] = graw[0]; hd.gyro_raw[1] = graw[1]; hd.gyro_raw[2] = graw[2];
+                digitalWrite(LED_BLUE, LOW); ledOffAtMs = nowMs + 30;
+            } else if (inWindow) {
                 if (net > peakNet) peakNet = net;
                 if (gyroMag > peakGyro) peakGyro = gyroMag;
-                if (tUs - windowStartUs >= PEAK_WINDOW_US) {         // window over: play it
+                if (tUs - windowStartUs >= PEAK_WINDOW_US) {         // window over: details to the host
                     inWindow = false;
-                    float f = constrain((peakNet - HIT_THRESH_G) / (VEL_FULL_G - HIT_THRESH_G), 0.0f, 1.0f);
-                    hd.velocity = VEL_MIN + (uint8_t)(f * (VEL_MAX - VEL_MIN) + 0.5f);
                     hd.peak_net_mg = (uint16_t)min(peakNet * 1000.0f, 65535.0f);
                     hd.peak_gyro_dps = (uint16_t)min(peakGyro, 65535.0f);
                     hd.missed = missed; missed = 0;
-                    if (noteOn) midiSend(0x80, hd.note, 0);         // previous note still sounding
-                    hd.note = pickNote();
-                    midiSend(0x90, hd.note, hd.velocity);
-                    noteOn = true; noteOffAtMs = nowMs + NOTE_LEN_MS;
                     if (Bluefruit.connected() && hitChr.notifyEnabled()) hitChr.notify(&hd, sizeof(hd));
-                    digitalWrite(LED_BLUE, LOW); ledOffAtMs = nowMs + 30;
 #if DEBUG_SERIAL
-                    Serial.printf("hit v=%u net=%.2fg gyro=%.0fdps missed=%u\n", hd.velocity, peakNet, peakGyro, hd.missed);
+                    Serial.printf("hit v=%u swing=%u dps net=%.2fg missed=%u\n", hd.velocity, hd.swing_dps, peakNet, hd.missed);
 #endif
                 }
             }
+#if DEBUG_SERIAL
+            { static uint32_t n = 0, t0 = 0, lost = 0; n++; if (dt > 1.5f * SAMPLE_PERIOD_S) lost++;
+              if (nowMs - t0 >= 1000) { Serial.printf("rate %lu Hz, lost %lu\n", n, lost); n = 0; lost = 0; t0 = nowMs; } }
+#endif
+            // swing history, after the trigger test so the impact sample isn't in it
+            preGyro[preIdx] = gyroMag; preIdx = (preIdx + 1) % PRE_N;
         }
     }
 

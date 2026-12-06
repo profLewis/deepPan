@@ -1,8 +1,9 @@
 # tenor_stick_midi: BLE MIDI stick firmware, gyro on (6 Dec 2026)
 
-To the owner's brief (`stage1_sticks/hardware/butt_housing/BRIEF.md`), with the gyro on.
-Compiles for "Seeed XIAO nRF52840 Sense" (Seeed nRF52 Boards 1.1.13): 124.6 kB, 15 % of flash.
-Not yet run on hardware.
+To the owner's brief (`stage1_sticks/hardware/butt_housing/BRIEF.md`), with the gyro on and
+the latency cut. "Seeed XIAO nRF52840 Sense" (Seeed nRF52 Boards 1.1.13): 125.1 kB, 15 % of
+flash. Running on the board: advertises as TenorStick-L with the BLE MIDI service; sample rate
+measured. Hits not yet tested.
 
 - Set `STICK_SIDE` to `'L'` (TenorStick-L, note 60) or `'R'` (TenorStick-R, note 62) and flash:
   `arduino-cli compile --upload -p <port> --fqbn Seeeduino:nrf52:xiaonRF52840Sense .`
@@ -13,17 +14,25 @@ Not yet run on hardware.
 
 ## What it does
 - IMU registers driven directly over Wire1 at 400 kHz (as in M1): accel +-16 g, gyro +-2000 dps,
-  both 833 Hz; one 12-byte burst read per sample.
+  both **1.66 kHz**; one 12-byte burst read per sample. Measured on the board: 1655 Hz, 0-6
+  samples a second lost (~0.3 %).
+- Timing from TIMER3 at 1 MHz: the core's `micros()` only steps every ~0.98 ms (RTOS tick).
 - Mahony orientation filter; gyro bias from boot, then tracked whenever the stick is still.
-- Hit: net acceleration (gravity removed using the orientation) > 2.8 g, peak over 3.5 ms ->
-  velocity 20-127 (linear to 16 g), 35 ms lockout, Note Off after 25 ms. All `#define`s at the top.
-- After each Note On, a 25-byte **HitDetail** notify on service `19B10010-E8F2-537E-4F6C-D104768A1214`,
-  characteristic `...0011...`: `t_us u32, note u8, velocity u8, peak_net_mg u16, peak_gyro_dps u16,
-  q[4] i16 (w x y z, x 10000), gyro_raw[3] i16 (70 mdps/LSB), missed u8`. This is what the
-  host needs to choose the note by orientation (M6) and track drift (M5); `pickNote()` is the hook.
+- Hit: net acceleration (gravity removed using the orientation) > 2.8 g. **Note On goes out on
+  that first sample**, velocity from the swing speed: peak |gyro| over the ~10 ms before impact,
+  150 dps -> 20, 1800 dps -> 127. Below 60 dps (a tap, not a swing) velocity comes from the
+  trigger sample's g instead. 35 ms lockout, Note Off after 25 ms. All `#define`s at the top.
+- 3.5 ms after the trigger, a 27-byte **HitDetail** notify on service
+  `19B10010-E8F2-537E-4F6C-D104768A1214`, characteristic `...0011...`: `t_us u32, note u8,
+  velocity u8, peak_net_mg u16, peak_gyro_dps u16, swing_dps u16, q[4] i16 (w x y z, x 10000),
+  gyro_raw[3] i16 (70 mdps/LSB), missed u8`. For note-by-orientation (M6), drift (M5) and
+  tuning the velocity curve; `pickNote()` is the hook.
+- Debug build (prints rate and hits on USB serial):
+  `arduino-cli compile --build-property "compiler.cpp.extra_flags=-DDEBUG_SERIAL=1" ...`
 
 ## Latency
-Trigger to radio is about 3.5 ms (the brief's peak window, ~3 samples) + <1 ms, then up to one
-BLE connection interval. The firmware asks for 7.5 ms; macOS and iOS usually grant 11.25-15 ms
-to MIDI peripherals, so expect ~10-20 ms trigger-to-sound. To go lower, shorten `PEAK_WINDOW_US`
-(1.2 ms = 1 sample, velocity from a less certain peak).
+Trigger to radio is under 1 ms: at most one 0.6 ms sample plus the ~0.4 ms read, and the Note
+On is the first thing sent. Then up to one BLE connection interval: the firmware asks for
+7.5 ms, but macOS and iOS usually grant 11.25-15 ms to MIDI peripherals, so expect ~6-16 ms
+trigger-to-host. The rest is the host's audio buffer (use 64-128 samples). Going lower needs
+our own receiver dongle (planned when the new XIAOs arrive).
