@@ -81,3 +81,11 @@ down; same cap and tether (`housing_part3.stl`, `housing_part4.stl`). Bambu: `st
 
 Measure the pack (with its block) and the plug: `BAT_B` and `PLUG_L` in the .scad. Checked:
 no clashes, battery 0.2 mm clear, slices without supports.
+
+## Full-width XIAO (6 Dec, after the first 1B/2B print)
+The board is no longer sanded: `PCB_W` = 17.8, pocket 18.0 (measure and adjust `PCB_W`). Its
+edges come within ~0.4 mm of the 18.6 mm OD, so the walls beside them are cut away
+(`board_windows`): the board sits on 0.8 mm+ ledges in part 1/1B, the cover presses on its top
+edges, the USB-C in its opening locates it sideways, and the gold edge pads show flush under
+the grip tape (a strip of Kapton over them first). Also check `PCB_T` (1.6 assumed): the USB-C
+centre sets the board's height.

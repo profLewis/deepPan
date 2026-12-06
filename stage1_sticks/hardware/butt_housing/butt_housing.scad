@@ -35,8 +35,10 @@ WALL    = 0.9;
 R_IN    = R - WALL;              // 8.4
 
 // --- board (sanded XIAO) ---
-PCB_W   = 16.5;
-POCKET_W= 16.65;
+PCB_W   = 17.8;                  // full-width XIAO (not sanded, 6 Dec): measure and adjust
+POCKET_W= PCB_W + 0.2;           // 18.0. Its edges come within 0.3 of the OD, so the walls
+                                 // beside the board are cut away (board_windows): the edge
+                                 // pads show flush under the grip tape
 PCB_T   = 1.6;
 PCB_L   = 21.0;
 USB_OVER= 1.48;
@@ -137,6 +139,13 @@ module interior() {
     // wire bore through shoulder and tenon
     translate([0, 0, Z_CR1 - 3]) cylinder(d = BORE, h = 40);
     usb_switch_cuts();
+    board_windows();
+}
+
+module board_windows() {
+    // the walls beside the board's edges would be ~0.3 mm: cut them away along the board
+    for (sx = [-1, 1]) translate([sx > 0 ? POCKET_W / 2 - 0.05 : -R - 1, PCB_BOT, USB_OVER - 0.05])
+        cube([R + 1 - POCKET_W / 2 + 0.05, SPLIT - PCB_BOT + 0.01, PCB_L + 0.35]);
 }
 
 module usb_switch_cuts() {
@@ -312,6 +321,7 @@ module interior_B() {
     }
     translate([0, 0, Z_BAY1]) cylinder(r = R_WOOD, h = COLLAR + 1);
     usb_switch_cuts();
+    board_windows();
 }
 
 module pin_holes_B() {
