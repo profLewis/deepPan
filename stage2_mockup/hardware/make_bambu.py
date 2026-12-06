@@ -48,6 +48,10 @@ PROCESSES = {
         "wall_loops": "3", "top_shell_layers": "8", "bottom_shell_layers": "6",
         "sparse_infill_density": "40%", "top_surface_pattern": "monotonicline",
         "ironing_type": "top", "ironing_flow": "10%", "ironing_spacing": "0.15"})),
+    # TPU 95A parts (stick end cap): solid-ish, slow
+    "TPU": dict(base="0.20mm Standard @BBL X1C", set=dict(COMMON, **{
+        "wall_loops": "3", "top_shell_layers": "5", "bottom_shell_layers": "4",
+        "sparse_infill_density": "40%"})),
     # foaming tiles: walls are 2-2.4 mm so mostly perimeters anyway
     "ePLA-LW tiles": dict(base="0.20mm Standard @BBL X1C", set=dict(COMMON, **{
         "wall_loops": "3", "top_shell_layers": "4", "bottom_shell_layers": "3",
@@ -55,6 +59,7 @@ PROCESSES = {
 }
 FILAMENTS = {
     "PLA": dict(base="Bambu PLA Matte @BBL P1S 0.4 nozzle", name="deepPan PLA Matte", set={}),
+    "TPU 95A": dict(base="Bambu TPU 95A @BBL X1C", name="deepPan TPU 95A", set={}),
     "ePLA-LW": dict(base="Bambu PLA Aero @BBL X1C", name="deepPan eSUN ePLA-LW", set={
         # foaming: more heat = more foam = less flow. 230 C / 0.65 is moderate foaming, so
         # the piezo seat and magnet pockets stay crisp. Raise to 240-250 C with 0.5-0.55 for
@@ -81,6 +86,11 @@ BATCHES = {
     "handle_B": [      # stage 1: clamshell handle, E-flite 150 mAh LiPo
         ("PLA", "PLA fine", "PLA", [("../../stage1_sticks/hardware/handle/handle_B_bottom.stl", "handle B bottom"),
                                     ("../../stage1_sticks/hardware/handle/handle_B_top.stl", "handle B top")]),
+    ],
+    "housing_v6": [    # stage 1: butt-end housing v6 (battery in the stick's bore)
+        ("PLA", "PLA fine", "PLA", [("../../stage1_sticks/hardware/butt_housing/housing_part1.stl", "part 1 cradle"),
+                                    ("../../stage1_sticks/hardware/butt_housing/housing_part2.stl", "part 2 cover")]),
+        ("TPU", "TPU", "TPU 95A", [("../../stage1_sticks/hardware/butt_housing/housing_part3.stl", "part 3 TPU cap")]),
     ],
     "skin_test": [     # skin I3 again, fine layers + ironing, to compare with the first one
         ("PLA", "PLA skin", "PLA", [("print/tiles/skins/skin_I3.3mf", "skin I3 fine")]),
