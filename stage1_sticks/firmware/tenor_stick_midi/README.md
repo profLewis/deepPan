@@ -18,10 +18,15 @@ measured. Hits not yet tested.
   samples a second lost (~0.3 %).
 - Timing from TIMER3 at 1 MHz: the core's `micros()` only steps every ~0.98 ms (RTOS tick).
 - Mahony orientation filter; gyro bias from boot, then tracked whenever the stick is still.
-- Hit: net acceleration (gravity removed using the orientation) > 2.8 g. **Note On goes out on
-  that first sample**, velocity from the swing speed: peak |gyro| over the ~10 ms before impact,
-  150 dps -> 20, 1800 dps -> 127. Below 60 dps (a tap, not a swing) velocity comes from the
-  trigger sample's g instead. 35 ms lockout, Note Off after 25 ms. All `#define`s at the top.
+- Hit: net acceleration (gravity removed using the orientation) > 2.8 g **and** a rise of at
+  least 1.5 g over the previous 3 samples (`SPIKE_G`): impacts rise that fast, shakes don't.
+  Note On one sample later (`VEL_SAMPLES` = 2, +0.6 ms), velocity the harder of the swing speed
+  (peak |gyro| over the ~10 ms before impact, 150 dps -> 20, 1800 dps -> 127) and the impact g
+  so far (2.8 g -> 20, 16 g -> 127), so wrist taps with little swing still read hard. 35 ms
+  lockout, Note Off after 25 ms. All `#define`s at the top.
+- Live check: `python3 stage1_sticks/host/stick_monitor.py 60` prints every note and HitDetail
+  (disconnect the stick in Audio MIDI Setup first). First test on the board, 6 Dec: velocity
+  20-127 following the swing; shakes triggered too (now rejected by the spike test).
 - 3.5 ms after the trigger, a 27-byte **HitDetail** notify on service
   `19B10010-E8F2-537E-4F6C-D104768A1214`, characteristic `...0011...`: `t_us u32, note u8,
   velocity u8, peak_net_mg u16, peak_gyro_dps u16, swing_dps u16, q[4] i16 (w x y z, x 10000),
@@ -31,7 +36,8 @@ measured. Hits not yet tested.
   `arduino-cli compile --build-property "compiler.cpp.extra_flags=-DDEBUG_SERIAL=1" ...`
 
 ## Latency
-Trigger to radio is under 1 ms: at most one 0.6 ms sample plus the ~0.4 ms read, and the Note
+Trigger to radio is about 1.5 ms: one 0.6 ms sample to the trigger, one more for the
+impact g, plus the ~0.4 ms read, and the Note
 On is the first thing sent. Then up to one BLE connection interval: the firmware asks for
 7.5 ms, but macOS and iOS usually grant 11.25-15 ms to MIDI peripherals, so expect ~6-16 ms
 trigger-to-host. The rest is the host's audio buffer (use 64-128 samples). Going lower needs

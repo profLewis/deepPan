@@ -7,10 +7,10 @@
 //  * Accel +-16 g and gyro +-2000 dps, both 1.66 kHz (the brief had the gyro off at 833 Hz;
 //    it is on so the stick knows its swing speed and its orientation at impact).
 //  * Mahony orientation filter at 1.66 kHz; gyro bias measured at boot and tracked when still.
-//  * Hit: net acceleration (gravity removed using the orientation) above 2.8 g. Note On goes
-//    out on that first sample, with velocity from the swing speed (peak |gyro| over the ~10 ms
-//    before impact), so there is no peak window to wait for. If the stick wasn't swinging
-//    (a tap), velocity falls back to the trigger sample's g. 35 ms lockout, Note Off at 25 ms.
+//  * Hit: net acceleration (gravity removed using the orientation) above 2.8 g AND a rise of
+//    at least 1.5 g over the last 3 samples (an impact, not a shake). Note On goes out one
+//    sample later (VEL_SAMPLES), velocity the harder of the swing speed (peak |gyro| over the
+//    ~10 ms before impact) and the impact g so far. 35 ms lockout, Note Off at 25 ms.
 //  * 3.5 ms after the trigger a 27-byte HitDetail is notified on a custom characteristic:
 //    timestamp, note, velocity, peak net g and peak gyro over the window, pre-impact swing
 //    speed, orientation and gyro vector at the trigger, samples missed (for M5, M6, tuning).
@@ -43,7 +43,10 @@
 #define NOTE_LEN_MS        25UL
 #define VEL_MIN            20
 #define VEL_MAX            127
-#define VEL_FULL_G         16.0f             // tap fallback: trigger g that gives VEL_MAX
+#define VEL_FULL_G         16.0f             // impact g that gives VEL_MAX
+#define SPIKE_G            1.5f              // a hit must rise this much over the last 3 samples
+                                             // (impacts do in 1-2; a hard shake rises ~0.4 g)
+#define VEL_SAMPLES        2                 // samples of impact g before the Note On (1 = at once)
 #define SWING_MIN_DPS      150.0f            // swing speed -> VEL_MIN (below SWING_GATE: tap)
 #define SWING_MAX_DPS      1800.0f           // swing speed -> VEL_MAX (gyro limit 2000)
 #define SWING_GATE_DPS     60.0f
@@ -164,6 +167,11 @@ float    peakNet = 0, peakGyro = 0;
 uint8_t  missed = 0;
 float    preGyro[PRE_N] = {0};               // |gyro| history (ring)
 uint8_t  preIdx = 0;
+float    preNet[3] = {0};                    // net g of the last 3 samples (spike test)
+uint8_t  netIdx = 0;
+bool     notePending = false;
+uint8_t  pendLeft = 0;
+float    velSwingF = -1;                     // swing velocity (0-1), or -1 for a tap
 HitDetail hd;
 
 // ---------------- MIDI ----------------
@@ -319,30 +327,42 @@ void loop() {
 
             if (gyroMag > 25.0f || net > 0.25f) lastActivityMs = nowMs;
 
-            if (!inWindow && net > HIT_THRESH_G && nowMs - lastTrigMs >= LOCKOUT_MS) {
-                // velocity from the swing before impact: no waiting for the peak
+            float netMin = fminf(preNet[0], fminf(preNet[1], preNet[2]));
+            if (!inWindow && net > HIT_THRESH_G && net - netMin >= SPIKE_G &&
+                nowMs - lastTrigMs >= LOCKOUT_MS) {
+                // a sharp rise, so an impact (not a shake). Swing speed before it:
                 float swing = 0;
                 for (uint8_t i = 0; i < PRE_N; i++) if (preGyro[i] > swing) swing = preGyro[i];
-                float f = (swing >= SWING_GATE_DPS)
-                    ? (swing - SWING_MIN_DPS) / (SWING_MAX_DPS - SWING_MIN_DPS)
-                    : (net - HIT_THRESH_G) / (VEL_FULL_G - HIT_THRESH_G);
-                f = constrain(f, 0.0f, 1.0f);
-                uint8_t vel = VEL_MIN + (uint8_t)(f * (VEL_MAX - VEL_MIN) + 0.5f);
-                hd.note = pickNote();
-                if (noteOn) midiSend(0x80, hd.note, 0);             // previous note still sounding
-                midiSend(0x90, hd.note, vel);                       // first thing out
-                noteOn = true; noteOffAtMs = nowMs + NOTE_LEN_MS;
+                velSwingF = (swing >= SWING_GATE_DPS)
+                    ? constrain((swing - SWING_MIN_DPS) / (SWING_MAX_DPS - SWING_MIN_DPS), 0.0f, 1.0f) : -1.0f;
+                notePending = true; pendLeft = VEL_SAMPLES - 1;
 
                 inWindow = true; windowStartUs = tUs; lastTrigMs = nowMs;
                 peakNet = net; peakGyro = gyroMag;
-                hd.t_us = tUs; hd.velocity = vel;
+                hd.t_us = tUs;
                 hd.swing_dps = (uint16_t)swing;
                 hd.q[0] = q0 * 10000; hd.q[1] = q1 * 10000; hd.q[2] = q2 * 10000; hd.q[3] = q3 * 10000;
                 hd.gyro_raw[0] = graw[0]; hd.gyro_raw[1] = graw[1]; hd.gyro_raw[2] = graw[2];
-                digitalWrite(LED_BLUE, LOW); ledOffAtMs = nowMs + 30;
             } else if (inWindow) {
                 if (net > peakNet) peakNet = net;
                 if (gyroMag > peakGyro) peakGyro = gyroMag;
+            }
+            if (notePending) {
+                if (pendLeft > 0) pendLeft--;
+                else {                                              // velocity: the harder of swing and impact
+                    notePending = false;
+                    float fg = constrain((peakNet - HIT_THRESH_G) / (VEL_FULL_G - HIT_THRESH_G), 0.0f, 1.0f);
+                    float f = fmaxf(velSwingF, fg);
+                    uint8_t vel = VEL_MIN + (uint8_t)(f * (VEL_MAX - VEL_MIN) + 0.5f);
+                    hd.note = pickNote();
+                    if (noteOn) midiSend(0x80, hd.note, 0);         // previous note still sounding
+                    midiSend(0x90, hd.note, vel);                   // first thing out
+                    noteOn = true; noteOffAtMs = nowMs + NOTE_LEN_MS;
+                    hd.velocity = vel;
+                    digitalWrite(LED_BLUE, LOW); ledOffAtMs = nowMs + 30;
+                }
+            }
+            if (inWindow) {
                 if (tUs - windowStartUs >= PEAK_WINDOW_US) {         // window over: details to the host
                     inWindow = false;
                     hd.peak_net_mg = (uint16_t)min(peakNet * 1000.0f, 65535.0f);
@@ -360,6 +380,7 @@ void loop() {
 #endif
             // swing history, after the trigger test so the impact sample isn't in it
             preGyro[preIdx] = gyroMag; preIdx = (preIdx + 1) % PRE_N;
+            preNet[netIdx] = net; netIdx = (netIdx + 1) % 3;
         }
     }
 
