@@ -156,11 +156,14 @@ module usb_switch_cuts() {
     translate([-SW_SLOT[0] / 2, SW_Y - SW_SLOT[1] / 2, -1]) cube([SW_SLOT[0], SW_SLOT[1], BULK + 2]);
 }
 
-// the cover's space: above the split, from the bulkhead to a 45 deg face in the shoulder
+// the cover's space: above the split, from the rear face to a 45 deg face in the shoulder.
+// The cover carries the upper half of the rear bulkhead and spigot: the board drops straight
+// onto its ledges, the cover's half-wall closes over the USB-C, and the cap clips the two
+// halves of the spigot together.
 module cover_region() {
     hull() {
-        translate([-20, SPLIT, BULK]) cube([40, 0.01, Z_CR1 - BULK]);
-        translate([-20, SPLIT + 20, BULK]) cube([40, 0.01, Z_CR1 - BULK + 20]);
+        translate([-20, SPLIT, -1]) cube([40, 0.01, Z_CR1 + 1]);
+        translate([-20, SPLIT + 20, -1]) cube([40, 0.01, Z_CR1 + 21]);
     }
 }
 
@@ -340,7 +343,7 @@ module part1B_world() {
 
 module part2B_world() {
     difference() {
-        intersection() { outer_B(); translate([-20, SPLIT, BULK]) cube([40, 20, 200]); }
+        intersection() { outer_B(); translate([-20, SPLIT, -1]) cube([40, 20, 200]); }   // incl. upper half of the bulkhead
         interior_B();
         grooves();
         pin_holes_B();
@@ -384,7 +387,7 @@ else if (part == "assembledB") {
 else if (part == "capworld") cap_world();
 else if (part == "boardonly") board();
 else if (part == "part1") part1();
-else if (part == "part2") translate([0, 0, -BULK]) part2();      // printed standing on its rear edge
+else if (part == "part2") part2();      // printed standing on its rear face (half bulkhead on the bed)
 else if (part == "part3") part3();
 else if (part == "part4") part4();
 else if (part == "exploded") {
