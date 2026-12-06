@@ -274,6 +274,9 @@ module board() {   // for the drawings: PCB, USB-C shell, shield
 // ============================================================================
 BAT_B   = [12.2, 5.5, 42.5];     // pack incl. its black plug block: measure and adjust
 PLUG_L  = 5.5;                   // white pigtail plug standing out of the block
+BLOCK   = [13.4, 5.9, 8.0];      // the pack's plug block, wider than the pack (photo, 6 Dec): measure
+BLK_DROP= 0.6;                   // the stick's flat is cut this much deeper under the block, so the
+                                 // wider block keeps >= 0.6 mm of wall at its pocket's corners
 BAT_Z0  = USB_OVER + PCB_L + PLUG_L + 2.5;   // 30.5: battery's plug end (room to bend the wires)
 FLAT_Y  = -0.5;                  // the half-lap flat = battery's bottom face
 BAY_W   = BAT_B[0] + 0.4;        // 12.6
@@ -284,8 +287,10 @@ R_TIP   = 7.0;                   // collar's front radius (0.45 wall on the stic
 Z_B1    = Z_BAY1 + COLLAR;       // 82: front end of the sleeve
 R_WOOD  = WOOD_OD / 2 + 0.1;
 Z_W0    = BAT_Z0 - 0.5;          // the stick's end face
-PIN_ZS  = [BAT_Z0 + 5, Z_BAY1 - 5];          // 1.75 mm filament alignment pins
-PIN_X   = (BAY_W / 2 + sqrt(R * R - SPLIT * SPLIT)) / 2;
+PIN_ZS  = [BAT_Z0 + BLOCK[2] + 4, Z_BAY1 - 5];   // 1.75 mm filament pins: line up the halves
+PIN_X   = 7.6;                   // holes 1.5 deep each side: >= 1.4 mm inside the outer surface
+PIN_D   = 1.95;
+PIN_H   = 1.5;
 
 module outer_B() {
     union() {
@@ -315,6 +320,8 @@ module interior_B() {
     }
     // chamber in front of the board: the pigtail plug and the wires down to the switch
     translate([-BAY_W / 2, -4, Z_CR1 - 1.5]) cube([BAY_W, BAY_TOP + 4, BAT_Z0 - Z_CR1 + 1.6]);
+    // the pack's wider plug block, with the flat dropped under it
+    translate([-(BLOCK[0] + 0.4) / 2, FLAT_Y - BLK_DROP, BAT_Z0 - 0.01]) cube([BLOCK[0] + 0.4, BLOCK[1] + 0.4 + 0.01, BLOCK[2] + 0.5]);
     // battery bay
     translate([-BAY_W / 2, FLAT_Y, BAT_Z0]) cube([BAY_W, BAY_TOP - FLAT_Y, Z_BAY1 - BAT_Z0 + 0.01]);
     // the stick: half-lapped under the battery, full round in the collar
@@ -328,7 +335,7 @@ module interior_B() {
 }
 
 module pin_holes_B() {
-    for (x = [-PIN_X, PIN_X], z = PIN_ZS) translate([x, SPLIT, z]) rotate([90, 0, 0]) cylinder(d = 1.95, h = 4.6, center = true);
+    for (x = [-PIN_X, PIN_X], z = PIN_ZS) translate([x, SPLIT, z]) rotate([90, 0, 0]) cylinder(d = PIN_D, h = 2 * PIN_H, center = true);
 }
 
 module part1B_world() {
@@ -351,8 +358,8 @@ module part2B_world() {
 }
 
 module eflite() {   // for drawings: pack, black plug block, white pigtail plug
-    color("RoyalBlue") translate([-BAT_B[0] / 2, FLAT_Y, BAT_Z0 + 7]) cube([BAT_B[0], BAT_B[1], BAT_B[2] - 7]);
-    color("Black") translate([-BAT_B[0] / 2, FLAT_Y, BAT_Z0]) cube([BAT_B[0], BAT_B[1], 7]);
+    color("RoyalBlue") translate([-BAT_B[0] / 2, FLAT_Y, BAT_Z0 + BLOCK[2]]) cube([BAT_B[0], BAT_B[1], BAT_B[2] - BLOCK[2]]);
+    color("Black") translate([-BLOCK[0] / 2, FLAT_Y - BLK_DROP + 0.1, BAT_Z0 + 0.1]) cube(BLOCK);
     color("White") translate([-2.5, FLAT_Y + BAT_B[1] / 2 - 1.6, BAT_Z0 - PLUG_L]) cube([5, 3.2, PLUG_L]);
 }
 
@@ -360,6 +367,7 @@ module stick_B(len = 140) {   // the stick, half-lapped
     color("BurlyWood") difference() {
         translate([0, 0, Z_W0]) cylinder(d = WOOD_OD, h = len - Z_W0);
         translate([-10, FLAT_Y, Z_W0 - 1]) cube([20, 10, Z_BAY1 - Z_W0 + 1]);
+        translate([-10, FLAT_Y - BLK_DROP, Z_W0 - 1]) cube([20, 10, BAT_Z0 + BLOCK[2] + 0.5 - Z_W0 + 1]);
     }
 }
 
