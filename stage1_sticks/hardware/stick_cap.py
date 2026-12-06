@@ -1,27 +1,28 @@
 #!/usr/bin/env python3
-"""Stick cap v3 (6 Dec): a ROUND butt end for a PP458 stick holding the XIAO nRF52840 Sense
-and its LiPo, as close to the stick's own profile as the parts allow.
+"""Stick cap v4 (6 Dec): the battery lies in a HALF-LAP cut in the stick's end, the board above.
 
-Owner, after printing v1: nothing hanging off the stick; the battery wires need a way in; the
-board must go in fully; the cap sat off; and the finished stick should have a normal round
-profile, the same diameter as the stick where possible (carving the wood is fine).
+Owner: "remove a half section of the stick for just over the length of the battery and attach
+to that - don't remove more stick than needed"; show where the switch and the wires go.
 
-Limits: the XIAO is 17.8 mm wide, so the board section can't be under ~21 mm round; the
-battery (12 x 6 mm) needs 13.4 mm across its diagonal, so its section is ~16 mm round. So
-the profile, from the stick up (all round, one revolved shape):
+z along the stick, z = 0 at the (cut) stick's end, y = 0 on the cut's flat face.
 
-    stick 12.7  ->  JOINT: flush with the stick (same 12.7 mm), a 6 mm hardwood dowel glued
-                    into holes in both (drill the stick's end: the only carving)
-                ->  BATTERY section, ~16 mm, tapering up from the joint
-                ->  WIRE CHAMBER: battery leads, mated 1.25 mm plug pair, slide switch (its lever
-                    out through a slot)
-                ->  BOARD section, ~21 mm: the PCB stands along the axis, held between ribs on
-                    the wall, on two ledges; the pigtail runs up its underside to BAT+/BAT-
-                ->  END CAP: flat end with a big round edge, its ring in a counterbore (centres
-                    itself, takes no room from the board); USB-C opening, LED hole
+      top     -- END CAP: flat end, big round edge; ring in a counterbore (centres itself);
+                 USB-C opening, LED hole
+              -- BOARD: PCB on the axis between wall ribs, on two ledges. Components face -y,
+                 the underside (BAT+ / BAT- pads) faces +y, the battery's side.
+              -- WIRE CHAMBER (CH_H): plug pair (battery side and pigtail side) and the slide
+                 switch, its lever out through a slot in the +y wall. Wires:
+                   battery + --> plug --> switch --> BAT+ ;  battery - --> plug --> BAT-
+                 the pigtail runs up the board's underside to the pads.
+      z = 0   -- stick end: the half that's left
+              -- HALF-LAP, CUT long: the stick cut to its centre line (the +y half removed);
+                 the battery lies flat on the cut face, its leads out of its top end.
+              -- TAPER: the body's sleeve over the whole stick, easing from the stick's own
+                 diameter to the pod's.
 
-Everything goes in from the top: battery, then plug pair and switch, then the board.
-Prints upright, joint end down, no supports. Measure the battery and edit BATT.
+Assembly: cut the half-lap (saw down the centre line CUT deep, then across); epoxy the body
+on (the stick slides up into it); battery in from the top, leads up; plug and switch; board
+down onto its ledges; cap on. Prints upright, sleeve down, no supports. Measure BATT.
 """
 import os
 
@@ -31,31 +32,33 @@ from manifold3d import CrossSection, Manifold
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 STICK_D = 12.7
-DOWEL = (6.0, 12.0)            # hardwood dowel: diameter, depth into the cap (and ~15 into the stick)
+FIT = 0.3                      # diametral clearance on the stick
 WALL = 1.2
 BOARD = (17.8, 21.0, 1.2)      # XIAO: width (x), length (z), PCB thickness
-USB_OVER = 1.2                 # USB-C shell past the PCB's end
-BATT = (12.0, 36.0, 6.0)       # battery: width, length, thickness  (MEASURE)
+USB_OVER = 1.2
+BATT = (12.0, 36.0, 6.0)       # battery: width (x), length (z), thickness (y)  (MEASURE)
 CH_H = 9.0                     # wire chamber
-SWITCH = (8.6, 3.8, 3.6)       # slide switch: length (z), width, height
-LEVER = (4.0, 2.0)             # lever slot: travel, lever width
+TAPER = 12.0                   # sleeve over the uncut stick, easing out to the pod
+SWITCH = (8.6, 3.8, 3.6)       # slide switch: length, width, height (body)
+LEVER = (4.0, 2.0)             # lever slot: travel, width
 CLR = 0.3
-CB = (0.6, 2.0)                # cap counterbore: width into the wall, depth
+CB = (0.6, 2.0)                # cap counterbore: width, depth
 USB = (9.6, 3.6)
 CAP_T = 1.6
 SEG = 128
 
 
 def dims():
-    r_batt_in = np.hypot(BATT[0], BATT[2]) / 2 + CLR
-    r_board_in = np.hypot(BOARD[0] / 2, BOARD[2] / 2) + CLR
-    z_floor = DOWEL[1] + 1.0                       # solid below: the dowel's hole
-    z_batt1 = z_floor + BATT[1] + CLR
-    z_ch1 = z_batt1 + CH_H
-    z_top = z_ch1 + BOARD[1] + USB_OVER + CLR
-    return dict(r0=STICK_D / 2, rb=r_batt_in + WALL, rB=r_board_in + WALL,
-                rb_in=r_batt_in, rB_in=r_board_in, z_floor=z_floor, z_batt1=z_batt1,
-                z_ch1=z_ch1, z_board=z_ch1, z_top=z_top)
+    R = STICK_D / 2
+    cut = BATT[1] + 1.5                                   # half-lap length: just over the battery
+    # battery on the flat (y from 0 to BATT t): its outer corners set the pod's inside radius
+    r_batt = np.hypot(BATT[0] / 2 + CLR, BATT[2] + CLR)
+    r_board = np.hypot(BOARD[0] / 2 + CLR, BOARD[2] / 2 + CLR)
+    r_in = max(r_batt, r_board)
+    z_board = CH_H
+    z_top = z_board + BOARD[1] + USB_OVER + CLR
+    return dict(R=R, cut=cut, r_in=r_in, r_out=r_in + WALL, z_board=z_board, z_top=z_top,
+                z_bot=-cut - TAPER)
 
 
 def ease(a, b, t):
@@ -63,76 +66,86 @@ def ease(a, b, t):
     return a + (b - a) * (0.5 - 0.5 * np.cos(np.pi * t))
 
 
-def r_out(z, d):
-    """Outer radius along the axis: flush with the stick, easing out to the battery section,
-    then to the board section across the chamber."""
-    r = np.where(z < 14.0, ease(d["r0"], d["rb"], z / 14.0), d["rb"])
-    t = (z - (d["z_batt1"] - 2.0)) / (CH_H + 2.0)
-    return np.where(z > d["z_batt1"] - 2.0, ease(d["rb"], d["rB"], t), r)
-
-
-def r_in(z, d):
-    r = np.where(z < d["z_batt1"], d["rb_in"], d["rB_in"])
-    t = (z - d["z_batt1"]) / CH_H
-    return np.where(z > d["z_batt1"], ease(d["rb_in"], d["rB_in"], t), r)
-
-
 def revolved(rz):
-    """Solid of revolution from (r, z) points (closed down the axis)."""
     pts = [(0.0, rz[0][1])] + [(float(r), float(z)) for r, z in rz] + [(0.0, rz[-1][1])]
     return Manifold.revolve(CrossSection([pts]), SEG)
 
 
+def box(lo, hi):
+    lo, hi = np.asarray(lo, float), np.asarray(hi, float)
+    return Manifold.cube(tuple(hi - lo)).translate(tuple(lo))
+
+
 def build():
     d = dims()
-    zt = d["z_top"]
-    z = np.linspace(0, zt, 240)
-    outer = revolved(list(zip(r_out(z, d), z)))
-    zi = np.linspace(d["z_floor"], zt + 1, 200)
-    cav = revolved(list(zip(np.minimum(r_in(zi, d), r_out(zi, d) - WALL), zi)))
-    body = outer - cav
-    body = body - Manifold.cylinder(DOWEL[1] + 0.01, DOWEL[0] / 2 + 0.1, DOWEL[0] / 2 + 0.1, 48).translate((0, 0, -0.01))
-    # PCB: y in [-t/2, t/2] (components toward -y). Ribs either side of its edges, ledges under them.
+    R, cut, zt, zb = d["R"], d["cut"], d["z_top"], d["z_bot"]
+    z = np.linspace(zb, zt, 300)
+    rr = np.where(z < -cut, ease(R + FIT / 2 + 0.9, d["r_out"], (z - zb) / TAPER), d["r_out"])
+    outer = revolved(list(zip(rr, z)))
+    # the stick: whole below the cut, the -y half up to z = 0
+    rs = R + FIT / 2
+    stick_full = Manifold.cylinder(TAPER + 0.02, rs, rs, 96).translate((0, 0, zb - 0.01))
+    stick_half = Manifold.cylinder(cut + 0.02, rs, rs, 96).translate((0, 0, -cut - 0.01)) ^ box((-20, -20, -cut - 1), (20, 0.0, 1))
+    # battery pocket on the flat, open up into the chamber
+    bw, bt = BATT[0] + 2 * CLR, BATT[2] + CLR
+    pocket = box((-bw / 2, 0.0, -cut + 0.5), (bw / 2, bt, 0.5))
+    # chamber and board bay: round, full inside radius, from the stick end up
+    bay = Manifold.cylinder(zt + 5, d["r_in"], d["r_in"], SEG)
+    body = outer - stick_full - stick_half - pocket - bay
+    # ribs either side of the PCB's edges, and ledges under them (45 deg below)
     t = BOARD[2]
     for sx in (-1, 1):
-        x0, x1 = 7.4, d["rB_in"] + 0.5
-        lo, hi = (min(sx * x0, sx * x1), max(sx * x0, sx * x1))
+        x0, x1 = 7.4, d["r_in"] + 0.5
+        lo, hi = min(sx * x0, sx * x1), max(sx * x0, sx * x1)
         for y0, y1 in ((-t / 2 - CLR / 2 - 0.9, -t / 2 - CLR / 2), (t / 2 + CLR / 2, t / 2 + CLR / 2 + 0.9)):
-            body = body + (Manifold.cube((hi - lo, y1 - y0, zt - d["z_board"] - CB[1]))
-                           .translate((lo, y0, d["z_board"])) ^ outer)
-        # ledge under the PCB edge, 45 deg underneath so it prints
-        led = Manifold.batch_hull([Manifold.cube((hi - lo, 2.6, 0.01)).translate((lo, -1.3, d["z_board"] - 0.01)),
-                                   Manifold.cube((0.01, 2.6, 0.01)).translate((sx * x1 if sx > 0 else lo, -1.3, d["z_board"] - (hi - lo)))])
+            body = body + (box((lo, y0, d["z_board"]), (hi, y1, zt - CB[1])) ^ outer)
+        edge = hi if sx > 0 else lo
+        led = Manifold.batch_hull([box((lo, -1.3, d["z_board"] - 0.01), (hi, 1.3, d["z_board"])),
+                                   box((edge - 0.01 if sx > 0 else edge, -1.3, d["z_board"] - (hi - lo)),
+                                       (edge if sx > 0 else edge + 0.01, 1.3, d["z_board"] - (hi - lo) + 0.01))])
         body = body + (led ^ outer)
-    # counterbore for the cap's ring
-    body = body - Manifold.cylinder(CB[1] + 1, d["rB_in"] + CB[0], d["rB_in"] + CB[0], SEG).translate((0, 0, zt - CB[1]))
-    # switch lever slot (in the chamber, on +y side: the PCB's underside / wire side)
-    zs = d["z_batt1"] + CH_H / 2
-    body = body - Manifold.cube((LEVER[1], 20, SWITCH[0] - 2.0 + LEVER[0])).translate((-LEVER[1] / 2, 0, zs - (SWITCH[0] - 2 + LEVER[0]) / 2))
-    # cap: flat end, big round edge, ring into the counterbore
-    R, f = d["rB"], 3.0
-    prof = [(R, 0.0)] + [(R - f + f * np.cos(a), CAP_T + 1.0 - f + f * np.sin(a)) for a in np.linspace(0, np.pi / 2, 16)]
+    body = body - Manifold.cylinder(CB[1] + 1, d["r_in"] + CB[0], d["r_in"] + CB[0], SEG).translate((0, 0, zt - CB[1]))
+    # switch lever slot through the +y wall, in the chamber
+    zs = CH_H / 2
+    body = body - box((-LEVER[0] / 2 - 1.0, 0, zs - LEVER[1] / 2), (LEVER[0] / 2 + 1.0, 20, zs + LEVER[1] / 2))
+    # cap
+    Ro, f = d["r_out"], 3.0
+    prof = [(Ro, 0.0)] + [(Ro - f + f * np.cos(a), CAP_T + 1.0 - f + f * np.sin(a)) for a in np.linspace(0, np.pi / 2, 16)]
     cap = revolved(prof).translate((0, 0, zt))
-    ring = (Manifold.cylinder(CB[1] - 0.2, d["rB_in"] + CB[0] - 0.15, d["rB_in"] + CB[0] - 0.15, SEG)
-            - Manifold.cylinder(CB[1], d["rB_in"] - 0.05, d["rB_in"] - 0.05, SEG).translate((0, 0, -0.1))).translate((0, 0, zt - CB[1] + 0.2))
+    ring = (Manifold.cylinder(CB[1] - 0.2, d["r_in"] + CB[0] - 0.15, d["r_in"] + CB[0] - 0.15, SEG)
+            - Manifold.cylinder(CB[1] + 0.2, d["r_in"] - 0.05, d["r_in"] - 0.05, SEG).translate((0, 0, -0.1))).translate((0, 0, zt - CB[1] + 0.2))
     cap = cap + ring
-    yu = -t / 2 - 1.6                                  # USB-C shell centre, on the components side
-    cap = cap - Manifold.cube((USB[0], USB[1], 20), True).translate((0, yu, zt))
+    yu = -t / 2 - 1.6
+    cap = cap - box((-USB[0] / 2, yu - USB[1] / 2, zt - 5), (USB[0] / 2, yu + USB[1] / 2, zt + 10))
     cap = cap - Manifold.cylinder(20, 0.9, 0.9, 24).translate((6.0, -t / 2 - 1.0, zt - 5))
     return body, cap, d
 
 
 def contents(d):
-    t = BOARD[2]
-    zb = d["z_board"]
-    pcb = Manifold.cube((BOARD[0], t, BOARD[1])).translate((-BOARD[0] / 2, -t / 2, zb))
-    shield = Manifold.cube((13, 2.4, 12)).translate((-6.5, -t / 2 - 2.4, zb + 2))
-    usb = Manifold.cube((9, 3.2, 7.3)).translate((-4.5, -t / 2 - 3.2, zb + BOARD[1] - 6.1))
-    batt = Manifold.cube((BATT[0], BATT[2], BATT[1]), True).translate((0, 0, d["z_floor"] + BATT[1] / 2 + 0.1))
-    zs = d["z_batt1"] + CH_H / 2
-    sw = Manifold.cube((SWITCH[1], SWITCH[2], SWITCH[0]), True).translate((0, d["rB_in"] - 4.6, zs + 1.0))
-    plug = Manifold.cube((6, 3.5, 5.5), True).translate((-4.5, -2.0, zs))
-    return pcb + shield + usb, batt, sw + plug
+    """Board, battery, switch and plug pair (for the drawings and the clash check)."""
+    t, zb = BOARD[2], d["z_board"]
+    pcb = box((-BOARD[0] / 2, -t / 2, zb), (BOARD[0] / 2, t / 2, zb + BOARD[1]))
+    shield = box((-6.5, -t / 2 - 2.4, zb + 2), (6.5, -t / 2, zb + 14))
+    usb = box((-4.5, -t / 2 - 3.2, zb + BOARD[1] - 6.1), (4.5, -t / 2, zb + BOARD[1] + USB_OVER))
+    batt = box((-BATT[0] / 2, CLR / 2, -BATT[1] - 0.5), (BATT[0] / 2, CLR / 2 + BATT[2], -0.5))
+    zs = CH_H / 2
+    yw = d["r_in"]                                       # switch body against the +y wall, lever out
+    sw = box((-SWITCH[0] / 2, yw - SWITCH[2] - 0.6, zs - SWITCH[1] / 2), (SWITCH[0] / 2, yw - 0.6, zs + SWITCH[1] / 2))
+    plug = box((-7.5, 1.5, 1.0), (-2.5, 5.0, 6.5))
+    return dict(board=pcb + shield + usb, batt=batt, sw=sw, plug=plug)
+
+
+def wires(d):
+    """Routes in the y-z plane (x noted), for the front-to-back drawing: (colour, label, [(y, z)])."""
+    zb, t = d["z_board"], BOARD[2]
+    ys = d["r_in"] - 3.0
+    return [
+        ("#d62728", "battery + > plug > switch > BAT+",
+         [(4.0, -0.5), (4.0, 1.0), (3.2, 3.5), (5.6, CH_H / 2 - 1), (ys, CH_H / 2), (5.0, CH_H / 2 + 1.5),
+          (t / 2 + 1.2, zb + 1.5), (t / 2 + 1.2, zb + BOARD[1] - 3.0)]),
+        ("#111111", "battery - > plug > BAT-",
+         [(2.2, -0.5), (2.2, 1.0), (2.2, 3.5), (2.2, 6.5), (t / 2 + 0.6, zb + 1.5), (t / 2 + 0.6, zb + BOARD[1] - 4.5)]),
+    ]
 
 
 def main():
@@ -141,11 +154,10 @@ def main():
     for m, name in ((body, "stick_cap.stl"), (cap.rotate((180, 0, 0)), "stick_cap_end.stl")):
         g = m.to_mesh()
         trimesh.Trimesh(np.asarray(g.vert_properties)[:, :3], np.asarray(g.tri_verts)).export(os.path.join(HERE, name))
-    print(f"stick cap v3: round; {2 * d['r0']:.1f} mm at the joint (= stick), {2 * d['rb']:.1f} mm over the battery, "
-          f"{2 * d['rB']:.1f} mm over the board; {d['z_top'] + CAP_T + 1:.1f} mm long; "
+    print(f"stick cap v4: half-lap {d['cut']:.1f} mm long (half the stick removed), pod {2 * d['r_out']:.1f} mm round; "
+          f"{d['z_top'] + CAP_T + 1:.1f} mm above the stick end, sleeve {TAPER:.0f} mm below the cut; "
           f"{(body.volume() + cap.volume()) / 1000:.1f} cm3; parts: body {len(body.decompose())}, cap {len(cap.decompose())}")
-    board, batt, extra = contents(d)
-    for nm, m in (("board", board), ("battery", batt), ("switch+plug", extra)):
+    for nm, m in contents(d).items():
         print(f"  {nm}: clash with body {(m ^ body).volume():.2f} mm3, with cap {(m ^ cap).volume():.2f} mm3")
     render(body, cap, d)
 
@@ -155,44 +167,72 @@ def render(body, cap, d):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from mpl_toolkits.mplot3d.art3d import Poly3DCollection
-    board, batt, extra = contents(d)
-    fig = plt.figure(figsize=(15, 8))
-    ax = fig.add_subplot(1, 3, 1, projection="3d")
+    C = contents(d)
+    R, cut = d["R"], d["cut"]
+    stick = (Manifold.cylinder(60.0 - cut, R, R, 64).translate((0, 0, -60.0))
+             + (Manifold.cylinder(cut, R, R, 64).translate((0, 0, -cut)) ^ box((-9, -9, -cut - 1), (9, 0, 1))))
+    cols = dict(body="#d9d4c7", cap="#a9bde0", stick="#a0703c", board="#2f7d32", batt="#c0392b", sw="#f1c40f", plug="#7f8c8d")
+    fig = plt.figure(figsize=(18, 9))
+    ax = fig.add_subplot(1, 4, 1, projection="3d")
     light = np.array([0.4, -0.7, 0.6]); light /= np.linalg.norm(light)
-    stick = Manifold.cylinder(50.0, STICK_D / 2, STICK_D / 2, 64).translate((0, 0, -50.0))
-    for m, col in ((stick, (0.65, 0.45, 0.25)), (body, (0.88, 0.86, 0.80)), (cap.translate((0, 0, 8)), (0.55, 0.65, 0.85))):
+    for m, col in ((stick.translate((0, 0, 0)), (0.65, 0.45, 0.25)), (C["batt"].translate((0, 30, 0)), (0.75, 0.22, 0.2)),
+                   (body.translate((0, 0, 30)), (0.88, 0.86, 0.80)), (cap.translate((0, 0, 50)), (0.55, 0.65, 0.85))):
         g = m.to_mesh()
         V = np.asarray(g.vert_properties)[:, :3]; F = np.asarray(g.tri_verts); T = V[F]
         n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12
         k = 0.35 + 0.65 * np.clip(n @ light, 0, 1)
         pc = Poly3DCollection(T, facecolors=[(*(np.array(col) * kk), 1.0) for kk in k], edgecolors="none")
         pc.set_zsort("average"); ax.add_collection3d(pc)
-    ax.set_xlim(-25, 25); ax.set_ylim(-25, 25); ax.set_zlim(-50, 90); ax.set_box_aspect((50, 50, 140))
-    ax.view_init(12, -55); ax.set_axis_off(); ax.set_title("on the stick (cap lifted off)", fontsize=10)
+    ax.set_xlim(-30, 30); ax.set_ylim(-20, 40); ax.set_zlim(-60, 90); ax.set_box_aspect((60, 60, 150))
+    ax.view_init(15, -40); ax.set_axis_off()
+    ax.set_title("exploded: the stick with its half-lap,\nthe battery, the body (slides up over\nthe stick), the cap", fontsize=10)
 
-    def section(ax, plane, title):
-        for m, fc in ((body, "#d9d4c7"), (cap, "#a9bde0"), (board, "#2f7d32"), (batt, "#c0392b"), (extra, "#f1c40f")):
-            # cyclic axis swaps (rotations, not mirrors), then slice at the new z = 0:
-            #   yz: new (x, y, z) = (y, z, x): cut at x = 0, polygons in (y, z)
-            #   xz: new (x, y, z) = (z, x, y): cut at y = 0, polygons in (z, x)
+    def section(ax, plane):
+        parts = [(stick, "stick"), (body, "body"), (cap, "cap"), (C["batt"], "batt"), (C["board"], "board"),
+                 (C["plug"], "plug"), (C["sw"], "sw")]
+        for m, k in parts:
             mm = m.warp_batch(lambda V: V[:, [1, 2, 0]] if plane == "yz" else V[:, [2, 0, 1]])
-            for P in mm.slice(0.0).to_polygons():
+            cut_at = 0.0 if plane == "yz" else -2.0     # side cut 2 mm into the wood
+            for P in mm.slice(cut_at).to_polygons():
                 P = np.asarray(P)
                 if plane == "yz":
-                    ax.fill(P[:, 0], P[:, 1], fc=fc, ec="k", lw=0.6)
+                    ax.fill(P[:, 0], P[:, 1], fc=cols[k], ec="k", lw=0.5)
                 else:
-                    ax.fill(P[:, 1], P[:, 0], fc=fc, ec="k", lw=0.6)
-        ax.fill([-STICK_D / 2, STICK_D / 2, STICK_D / 2, -STICK_D / 2], [-30, -30, 0, 0], fc="#a0703c", ec="k", lw=0.6)
-        ax.fill([-DOWEL[0] / 2, DOWEL[0] / 2, DOWEL[0] / 2, -DOWEL[0] / 2], [-15, -15, DOWEL[1], DOWEL[1]], fc="#d4a96a", ec="k", lw=0.6)
-        ax.set_aspect("equal"); ax.set_xlim(-16, 16); ax.set_ylim(-30, d["z_top"] + 6)
-        ax.set_title(title, fontsize=10); ax.tick_params(labelsize=7)
-    section(fig.add_subplot(1, 3, 2), "yz", "cut front to back\nboard green, battery red, switch + plug yellow")
-    section(fig.add_subplot(1, 3, 3), "xz", "cut side to side\nPCB between wall ribs, on ledges; dowel joint")
-    fig.suptitle(f"Stick cap v3: round, flush with the stick at the joint ({STICK_D} mm), "
-                 f"{2 * d['rb']:.1f} mm over the battery, {2 * d['rB']:.1f} mm over the board "
-                 f"(battery {BATT[0]:g} x {BATT[1]:g} x {BATT[2]:g} mm is a guess)", fontsize=11)
+                    ax.fill(P[:, 1], P[:, 0], fc=cols[k], ec="k", lw=0.5)
+        ax.set_aspect("equal"); ax.set_xlim(-13, 13); ax.set_ylim(-cut - TAPER - 6, d["z_top"] + 6)
+        ax.tick_params(labelsize=7)
+
+    ax2 = fig.add_subplot(1, 4, 2); section(ax2, "yz")
+    # the switch and plug sit off the cut plane: draw their outlines too
+    for k in ("sw", "plug"):
+        bb = np.array(C[k].bounding_box())
+        ax2.add_patch(plt.Rectangle((bb[1], bb[2]), bb[4] - bb[1], bb[5] - bb[2], fc=cols[k], ec="k", lw=0.8, alpha=0.9))
+    for col, lab, pts in wires(d):
+        P = np.array(pts); ax2.plot(P[:, 0], P[:, 1], color=col, lw=2.2, label=lab)
+    ax2.legend(loc="lower right", fontsize=7)
+    ax2.annotate("switch, lever out\nthrough the wall", (d["r_in"] - 1, CH_H / 2), (6, -12), fontsize=8, arrowprops=dict(arrowstyle="->"))
+    ax2.annotate("plug pair", (-1, 4), (-12, 16), fontsize=8, arrowprops=dict(arrowstyle="->"))
+    ax2.annotate("battery on\nthe cut face", (3, -20), (-12, -30), fontsize=8, arrowprops=dict(arrowstyle="->"))
+    ax2.annotate("half the stick\nleft (wood)", (-3, -20), (-12, -45), fontsize=8, arrowprops=dict(arrowstyle="->"))
+    ax2.annotate("BAT+ / BAT- pads\n(board underside)", (1.5, d["z_board"] + BOARD[1] - 4), (2, d["z_top"] + 3), fontsize=8,
+                 arrowprops=dict(arrowstyle="->"))
+    ax2.set_title("cut front to back (x = 0)\nwires: red +, black -", fontsize=10)
+    ax3 = fig.add_subplot(1, 4, 3); section(ax3, "xz")
+    ax3.set_title("cut side to side (2 mm into the wood)\nboard between ribs, on ledges", fontsize=10)
+    # cross-section through the battery
+    ax4 = fig.add_subplot(1, 4, 4)
+    zc = -cut / 2
+    for m, k in ((body, "body"), (stick, "stick"), (C["batt"], "batt")):
+        for P in m.slice(zc).to_polygons():
+            P = np.asarray(P); ax4.fill(P[:, 0], P[:, 1], fc=cols[k], ec="k", lw=0.6)
+    ax4.add_patch(plt.Circle((0, 0), R, fill=False, ls="--", ec="#555"))
+    ax4.text(0, -R - 3.5, f"dashed: the stick's own {STICK_D} mm", ha="center", fontsize=8)
+    ax4.set_aspect("equal"); ax4.set_xlim(-12, 12); ax4.set_ylim(-12, 12)
+    ax4.set_title(f"across the battery (z = {zc:.0f})\nwood below the cut, battery above", fontsize=10)
+    fig.suptitle(f"Stick cap v4: battery in a half-lap cut {d['cut']:.0f} mm long; board, plug and switch above the stick end; "
+                 f"pod {2 * d['r_out']:.1f} mm round (battery {BATT[0]:g} x {BATT[1]:g} x {BATT[2]:g} mm is a guess)", fontsize=11)
     fig.tight_layout()
-    fig.savefig(os.path.join(HERE, "stick_cap.png"), dpi=100)
+    fig.savefig(os.path.join(HERE, "stick_cap.png"), dpi=95)
     print("wrote stick_cap.png")
 
 
