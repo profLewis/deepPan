@@ -101,7 +101,7 @@ Notes on the frame:
 | Wall segments to each other | Side by side | Dovetail plus M3 screw |
 | Bottom plate, under the wall | Against | M3 screws up into heat-set inserts in the wall tabs |
 | Pico, mux boxes | On top of the plate | M2.5 or M3 screws, or clips |
-| Hanging sleeves | Carry the whole drum | Araldite (2-part epoxy), glued in for good |
+| Hanging straps | Carry the whole drum | Embedded in the wall during the print (pause and drop in); 2 M4 bolts at the foot into the frame |
 
 **The wall (sides).**
 - **Height:** from the rim down to y = −122 mm (stage 3's cut), about 175 mm tall at the rim. The top edge is the scan's rim lip (r ≈ 238–258 mm), simplified to 45° chamfers so nothing overhangs.
@@ -114,9 +114,10 @@ Notes on the frame:
   - **Height:** centres 17–21 mm below the rim top (y ≈ 31–35 mm; rim top y = 51.7 mm).
   - **Position:** at 94.9° and 265.1° from O0 towards O3, on the O3 and O9 sides. They're **170° apart, not 180°**: the line between them passes 21 mm behind the centre, towards O6, so the drum hangs with its playing face tipped slightly forward. The hooks are 497.8 mm apart, the same height to within 0.8 mm.
   - **Stand:** what sits against the outside of the wall is a bracket about 12 mm wide, not bare wire.
-  - The wall gets a **reinforced hanging boss** at each point: locally thickened to 10 mm (about 30 × 30 mm), with a **10.2 mm radial hole at the measured positions (94.9° and 265.1°, centre 19 mm below the rim top)**, teardrop-shaped so it prints upright without support.
-  - A **steel sleeve** (6.4 mm bore, 10 mm outside diameter, 10 mm long) is pressed into each hole and set with Araldite, so the hook bears on steel, not PLA. See the parts list.
-  - The whole drum hangs from these two bosses, so they're the most loaded printed parts: 6 walls (perimeters) and 40% infill locally.
+  - **The hooks (scan objects 86, 89)** are J-shaped: through the hole, then up inside the drum to y = 61 mm, within 9 mm either side, from r = 236 mm out.
+  - **Hanging strap (decided 4 Dec, replaces the sleeves):** the printed wall is weakest pulled across its layers, which is exactly how a hook would load it. So at each hook a **stainless steel mending plate, 150 × 25 × 2 mm**, stands upright inside the wall (mid-thickness, r = 249.7, from y = −104.8 to 45.2). Its top hole is drilled out to **7 mm** and lines up with the wall's hook hole (centre y = 32.7 mm, 19 mm below the rim top, the middle of the scan's 17–21 mm). Near its foot 2 **M4 bolts** (y = −92.3 and −54.8, below the bowl ledge) pass through the wall and the plate. Load path: bowl → ledge → wall, down in compression → bolts → steel, up in tension → hook; the PLA is never pulled across its layers. `wall.py` assumes the plate's top hole is 12.5 mm from its end and uses the foot holes 12.5 and 50 mm from the other end: **measure your plates** and set `STRAP*` at the top of `wall.py`.
+  - **Fitting it:** the wall segment prints upright with a 2.4 mm slot for the plate. Bambu Studio pauses at the slot's top layer; drop the plate in; the print continues and closes over it. The wall's hook hole in the PLA is 8 mm, so only the steel touches the hook. `python wall.py` prints the pause height (z = 161.7 mm in `wall_0` and `wall_4`, the two segments with hooks).
+  - The wall is thickened round each strap, 40 mm wide, out to the rim lip (10.3 mm thick, flush with it) from the bottom edge up: vertical faces only, so the segment still prints upright. About 4 mm of PLA each side of the slot, 6 mm above the plate, 10.7 mm below.
 - **Segment joins kept clear of the hooks:** the 8 segments start at 22.5° (joins at 22.5°, 67.5°, 112.5°, …), so both hanging points (94.9°, 265.1°) fall well inside a segment.
 - **Hook clearance:** the hook tip reaches r ≈ 235 mm inside the wall, near the edge of the O3 and O9 skins. P5 checks this against the scan's hook geometry and trims those skins if needed.
 
@@ -145,12 +146,13 @@ Print notes:
 
 | Part | Qty | Spec | Where | Notes |
 | --- | --- | --- | --- | --- |
-| Hanging sleeve | 2 | Stainless steel (A2) plain round spacer for M6: **6.4 mm bore, 10 mm OD, 10 mm long** | Accu (accu.co.uk), or Amazon UK or eBay: search "M6 stainless steel round spacer 10mm OD 10mm long" (usually packs of 10) | Pressed into the wall bosses and set with Araldite. Sized from the scan: the real pan's holes are 6.5 mm, so the hook rod is about 6 mm, and a 6.4 mm bore matches. If your stand's hooks turn out thicker, use M8 (8.4 mm bore, 12–13 mm OD) and the boss hole grows to match. |
-| *or* flanged bush | 2 | Sintered bronze (oilite) flanged bush: 6 mm bore × 10 mm OD × 10 mm long, 14 mm flange | Accu, or Amazon UK: "oilite flanged bush 6x10x10" | Alternative to the spacer. The flange sits on the outside of the wall, so the hook can't pull it through. |
+| Hanging strap | 2 (+1 spare) | Stainless steel straight mending plate, **150 × 25 × 2 mm**, with holes | Amazon UK: "stainless steel mending plate 150mm 25mm"; any hardware shop | Embedded upright in the wall at each hook. Measure yours before P5: the wall's slot and holes are drawn to it. Thicker (2.5–3 mm) is fine. |
+| Drill bit | 1 | 7 mm HSS (for steel) | Any hardware shop | Opens the plate's top hole for the hook (about 6 mm rod; the scan's holes are 6.5 mm) |
+| Strap bolts | 4 (+ spares) | M4 × 20 stainless, with nyloc nuts and washers | Accu, or Amazon UK: "M4 x 20 stainless bolts nyloc" | 2 per strap, through its foot into the frame |
 | Disc magnets | **about 700** (4 × 200) | 6 × 2 mm N35 neodymium discs | Amazon UK, or first4magnets.com (cheaper in bulk) | About 320 pairs: one every 30 mm round each rim plus 2 per piezo, with spares. Final count after P2 trims the outer pads. Superglue to set them. |
 | Locating dowels | 58 (+ spares) | 3 × 6 mm dowel pins, steel (or printed) | Accu, or Amazon UK: "3mm x 6mm dowel pins" | 2 per pad, skin to tile |
 | Lid screws | about 70 | M2 × 6 self-tapping (pan head, for plastic) | Accu, or Amazon UK: "M2 x 6 self tapping screws" | 2 per cavity lid, plus spares |
-| Glue | 1 each | Araldite (2-part epoxy); CA (superglue) or contact adhesive for TPU | Any hardware shop | Epoxy for the sleeves; CA or contact adhesive for the TPU pads and magnets |
+| Glue | 1 each | Araldite (2-part epoxy); CA (superglue) or contact adhesive for TPU | Any hardware shop | Epoxy where needed in the wall; CA or contact adhesive for the TPU pads and magnets |
 | Wall and bottom screws | about 40 | M3 × 10 countersunk, plus heat-set inserts M3 × 5 | Accu, or Amazon UK | Wall-segment joints, ribs into the wall, bottom plate. Final counts in P5. |
 
 Electronics parts are in [README.md](README.md) and CLAUDE.md.
@@ -163,7 +165,7 @@ Electronics parts are in [README.md](README.md) and CLAUDE.md.
 | P2 | Re-tessellate on the real surface: map the groove cells onto it; per pad, the best-fit plane, outline and piezo point (the pad centroid on the surface, projected) | `tiles3d.json` |
 | P3 | Tiles: `make_tiles.py` with the new outlines (magnets, pins, lid screws and the circuit-on-lid are in already; first batch = I3, `print/first_batch/`), M2 screw bosses for the lids. Checks: no supports, fits the bed, sections | `print/tiles3d/` |
 | P4 | Pad skins: flat underside on the pad's plane, top from the scan, 2 mm minimum. Checks: fits the bed, no overhangs | `print/skins/` |
-| P5 | Frame and body: ribs, ring arcs, brackets and TPU pads; wall segments (upright, dovetails, rib slots, rim lip, 2 hanging bosses at O3 and O9); bottom plate sectors with the Pico and mux mounts | `print/frame/`, `print/wall/`, `print/bottom/` |
+| P5 | Frame and body: ribs, ring arcs, brackets and TPU pads; wall segments (upright, dovetails, rib slots, rim lip, 2 hanging-strap pads at O3 and O9); bottom plate sectors with the Pico and mux mounts | `print/frame/`, `print/wall/`, `print/bottom/` |
 | P6 | Test print: O3, C3 and I1 (skin, tile, lid) and one frame segment. Tap test: signal, and crosstalk O3 to C3 | Results in `results/` |
 | P7 | Full print and assembly, then the stage 2 electronics and milestones as before | |
 

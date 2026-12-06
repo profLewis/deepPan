@@ -15,9 +15,15 @@ Each segment carries:
     inserts in the bowl piece's underside (carrier.py cuts the insert holes from wall_screws.json).
   * 3 mm PIN holes in both joint faces (4 per joint, 4 mm deep each side, the owner's 3 x 6
     dowel pins); the joints are also epoxied.
-  * the 2 HANGING HOLES where the stand's hooks go over the rim (measured from the scan):
-    10.2 mm, radial, teardrop so they print upright, in a 30 x 30 boss thickened outward to
-    10 mm. The bowl gets a pocket for the hook tip (carrier.py, HOOK_POCKETS).
+  * the 2 HANGING STRAPS where the stand's hooks go over the rim (measured from the scan;
+    decided 4 Dec): a stainless mending plate (STRAP, 150 x 25 x 2) stands upright in a closed
+    slot at mid-thickness, in a pad that thickens the wall out to the rim lip (RIM_OUT) from the
+    bottom edge up. The print pauses at the slot's top layer (printed below) to drop the plate
+    in. The hook goes through an 8 mm teardrop hole in the PLA and the plate's top hole,
+    drilled to 7 mm, so it bears on steel. 2 M4 bolts through the plate's foot hold the wall to
+    it: the bowl's weight goes down the wall in compression to the bolts, up the steel to the
+    hook, and never pulls the PLA across its layers. The bowl gets a pocket for the hook tip
+    (carrier.py, HOOK_POCKETS).
   * the CONTROL BOX opening, a notch up from the bottom edge at CTRL_THETA: the box slides in
     on 2 printed rails screwed inside the wall, its front (display, knob, USB, lead socket)
     flush with the outside; it slides out to sit beside the drum on its lead.
@@ -46,9 +52,14 @@ LEDGE_IN = 230.0                # ledge from here out to the wall
 LEDGE_T = 6.0                   # ledge thickness at its inner edge
 PIN = (3.2, 4.0)                # pin hole: diameter, depth each side
 HOOK_THETA = (-4.6, -175.4)     # from the scan: where the stand's hooks cross the rim
-HOOK_Y = 32.7                   # hole centre (19 mm below the rim top)
-HOOK_HOLE = 10.2
-BOSS = (30.0, 30.0, 10.0)       # hanging boss: width, height, wall thickness there
+HOOK_Y = 32.7                   # hole centre (19 mm below the rim top; the scan's holes are 17-21 mm)
+HOOK_HOLE = 8.0                 # in the PLA: clear of the ~6 mm hook, which bears on the plate's 7 mm hole
+STRAP = (25.0, 150.0, 2.0)      # mending plate: width, length, thickness. MEASURE YOURS before printing
+STRAP_TOP_HOLE = 12.5           # plate's top hole centre, down from its top end (lines up with HOOK_Y)
+STRAP_BOLTS = (12.5, 50.0)      # plate's foot holes used for the M4 bolts, up from its bottom end
+STRAP_SLOT = (0.6, 0.4, 1.0)    # slot clearance: width, thickness, length
+STRAP_PAD_W = 40.0              # wall pad round the strap: tangential width (out to RIM_OUT, bottom edge up)
+M4_CLEAR = 4.5
 CTRL_THETA = 90.0               # control box, a quarter turn from the hooks (player's side, assumed)
 CTRL_OPEN = (112.0, 49.0)       # opening: width (box + 2), height up from the bottom edge
 CTRL_BOX = (110.0, 45.0, 70.0)  # box: width, height, depth (make_view.py)
@@ -113,6 +124,33 @@ def screw_points(tiles):
     return pts
 
 
+STRAP_R = (WALL_IN + RIM_OUT) / 2          # plate at mid-thickness of the pad
+
+
+def strap_ys():
+    """y of the plate's top and bottom ends."""
+    top = HOOK_Y + STRAP_TOP_HOLE
+    return top, top - STRAP[1]
+
+
+def strap_bolt_ys():
+    return [strap_ys()[1] + d for d in STRAP_BOLTS]
+
+
+def strap_pad():
+    """The wall thickened out to the rim lip round the strap, from the bottom edge to under the
+    lip's top chamfer: vertical faces only, so the segment still prints upright."""
+    x0, y1 = WALL_IN + 0.5, 48.6
+    return Manifold.cube((RIM_OUT - x0, y1 - Y_BOT, STRAP_PAD_W)).translate((x0, Y_BOT, -STRAP_PAD_W / 2))
+
+
+def strap_slot():
+    """Closed slot for the plate (at theta = 0): its 2.4 mm-wide top is the only bridge."""
+    top, bot = strap_ys()
+    w, t, l = STRAP[0] + STRAP_SLOT[0], STRAP[2] + STRAP_SLOT[1], STRAP[1] + STRAP_SLOT[2]
+    return Manifold.cube((t, l, w), True).translate((STRAP_R, (top + bot) / 2, 0))
+
+
 def build():
     under, tiles = bowl_underside()
     shell = revolve([(WALL_IN, Y_BOT), (WALL_OUT, Y_BOT), (WALL_OUT, 36.0), (RIM_OUT, 36.0 + RIM_OUT - WALL_OUT),
@@ -122,15 +160,13 @@ def build():
     ledge = revolve([(LEDGE_IN, -LEDGE_T), (WALL_IN + 0.3, -LEDGE_T - drop), (WALL_IN + 0.3, 0.0), (LEDGE_IN, 0.0)])
     ledge = ledge.refine_to_length(4.0).warp_batch(lambda V: np.c_[V[:, 0], V[:, 1] + under(V[:, 0], V[:, 2]), V[:, 2]])
     ring = shell + ledge
-    # hanging bosses and holes
+    # hanging straps: pad, closed slot for the plate, hook hole, foot bolt holes
     for th in HOOK_THETA:
-        w, h, T = BOSS
-        x0, x1 = WALL_IN + 0.5, WALL_IN + T                 # wall face out to the boss face
-        box_ = Manifold.cube((x1 - x0, h, w), True).translate(((x0 + x1) / 2, HOOK_Y, 0))
-        foot = Manifold.cube((0.5, h, w), True).translate((x0 + 0.25, HOOK_Y - (x1 - x0), 0))
-        b = Manifold.batch_hull([box_, foot])               # 45 deg chamfer under it: prints upright
-        ring = ring + b.rotate((0, -th, 0))
+        ring = ring + strap_pad().rotate((0, -th, 0))
+        ring = ring - strap_slot().rotate((0, -th, 0))
         ring = ring - radial_cyl(th, HOOK_Y, WALL_IN - 5, RIM_OUT + 5, HOOK_HOLE, 48, teardrop=True)
+        for yb in strap_bolt_ys():
+            ring = ring - radial_cyl(th, yb, WALL_IN - 5, RIM_OUT + 5, M4_CLEAR, 24, teardrop=True)
     # control box opening: a notch up from the bottom edge
     W, Hc = CTRL_BOX[0] + 2.0, CTRL_OPEN[1]
     notch = Manifold.cube((40.0, Hc + 1.0, W), True).translate((WALL_OUT, Y_BOT - 1.0 + (Hc + 1.0) / 2, 0))
@@ -196,6 +232,12 @@ def main():
     to_trimesh(world).export(os.path.join(out, "wall_world.glb"))
     to_trimesh(Manifold.batch_boolean(rails, OpType.Add)).export(os.path.join(out, "rails_world.glb"))
     print(f"{len(scr)} bowl-to-ledge screws -> wall_screws.json; rails and world meshes in print/wall/")
+    top, bot = strap_ys()
+    z_pause = top + STRAP_SLOT[2] / 2 - Y_BOT
+    print(f"straps: plate y {bot:.1f} to {top:.1f} at r {STRAP_R:.1f}; slot {STRAP[2] + STRAP_SLOT[1]:.1f} mm, "
+          f"{Y_RIM - top - STRAP_SLOT[2] / 2:.1f} mm of PLA above, {bot - STRAP_SLOT[2] / 2 - Y_BOT:.1f} below; "
+          f"foot bolts at y {', '.join(f'{y:.1f}' for y in strap_bolt_ys())}")
+    print(f"  in the segments holding a hook: PAUSE the print at z = {z_pause:.1f} mm (the slot's top) and drop the plate in")
 
 
 if __name__ == "__main__":

@@ -27,7 +27,7 @@ def shade(ax, m, el, az, col=(0.80, 0.78, 0.72)):
 
 def main():
     fig = plt.figure(figsize=(18, 7.5))
-    for i, (k, title, views) in enumerate([(0, "wall_0: hanging boss and hook hole", [(15, -20), (15, 160)]),
+    for i, (k, title, views) in enumerate([(0, "wall_0: hanging strap pad, hook and bolt holes", [(15, -20), (15, 160)]),
                                            (2, "wall_2: control-box opening, ledge", [(15, -20), (15, 160)])]):
         m = trimesh.load(os.path.join(HERE, "print", "wall", f"wall_{k}.3mf"), force="mesh")
         for j, (el, az) in enumerate(views):
