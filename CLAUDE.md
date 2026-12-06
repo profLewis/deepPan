@@ -53,6 +53,15 @@ An electronic tenor steel pan, built in three prototype stages. This file hands 
 - **Mux breakouts in hand:** the common 16-channel panel boards (TS-YM-305): C0–C15 on one long edge, GND VCC EN S0–S3 SIG on the other opposite C4–C11, 2 × 3 mm holes on the control side; ~41 × 18.5 mm from a photo (calipers to confirm). `mux_box.scad` is built around this layout.
 - Tessellation (groove cells): 22 tiles have the cavity beside the piezo, 7 (C5, C10, I0–I4) under it.
 
+## Stick brief (6 Dec 2026), current stick design
+
+The owner's brief is in `stage1_sticks/hardware/butt_housing/BRIEF.md` (verbatim, plus notes). Key facts:
+- **Battery in the stick:** 500839 100 mAh PCM-protected LiPo (4.8 x 7.6 x 38.8 mm, 30 AWG leads) in a 9.5 x 65 mm axial bore in the 12.7 mm dowel, Kapton-wrapped (no room for foam).
+- **XIAO Sense sanded to 16.5 x 21.0 mm** (castellated edge pads gone, edges sealed with Kapton); BAT+/BAT- underside pads only.
+- **Switch:** SS-12D00G3, battery red -> centre pin, outer pin -> BAT+; must be ON to charge. Leave P0.13 (HICHG) alone: 50 mA charge = 0.5C.
+- **Housing:** 3 parts (cradle + tenon, cover, tethered TPU cap) in `stage1_sticks/hardware/butt_housing/` (v6). Built at 18.6 OD, not the brief's 16.5 (a 16.5 board doesn't fit in 16.5).
+- **Firmware brief:** BLE MIDI, `TenorStick-L` note 60 / `-R` note 62, accel +-16 g at 833 Hz, gyro off, 2.8 g trigger, 3.5 ms peak window -> velocity 20-127, 35 ms lockout, Note Off at 25 ms. Not written yet; gyro off conflicts with note-by-orientation (fine for a single-note trigger stick).
+
 ## Next steps
 
 0a. **Tiles print flipped (4 Dec, after the first ePLA-LW tile I3 sagged in its cavity bridge):** skin face on the bed, cavity up; spokes full height, 3 × 6 mm dowels instead of printed pins, no underside label tab. `first_batch_ePLA-LW.3mf` was removed because it held the old tile: rebuild it with `python make_bambu.py first_batch` (needs Bambu Studio, Mac only).
