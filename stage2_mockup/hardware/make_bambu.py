@@ -90,7 +90,11 @@ BATCHES = {
     "housing_v6": [    # stage 1: butt-end housing v6 (battery in the stick's bore)
         ("PLA", "PLA fine", "PLA", [("../../stage1_sticks/hardware/butt_housing/housing_part1.stl", "part 1 cradle"),
                                     ("../../stage1_sticks/hardware/butt_housing/housing_part2.stl", "part 2 cover"),
-                                    ("../../stage1_sticks/hardware/butt_housing/housing_part3.stl", "part 3 cap")]),
+                                    ("../../stage1_sticks/hardware/butt_housing/housing_part3.stl", "part 3 cap"),
+                                    ("../../stage1_sticks/hardware/butt_housing/drill_pilot.stl", "drill pilot jig 3 mm"),
+                                    ("../../stage1_sticks/hardware/butt_housing/drill_guide_9.stl", "drill guide 9 mm"),
+                                    ("../../stage1_sticks/hardware/butt_housing/drill_guide_9.5.stl", "drill guide 9.5 mm"),
+                                    ("../../stage1_sticks/hardware/butt_housing/drill_guide_10.stl", "drill guide 10 mm")]),
         ("TPU", "TPU", "TPU 95A", [("../../stage1_sticks/hardware/butt_housing/housing_part4.stl", "part 4 TPU tether")]),
     ],
     "housing_v6B": [   # stage 1: butt-end housing v6, version B (E-flite on a half-lap)
