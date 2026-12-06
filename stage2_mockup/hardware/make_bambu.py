@@ -74,6 +74,14 @@ BATCHES = {
         ("PLA", "PLA fine", "PLA", [("../../stage1_sticks/hardware/stick_cap.stl", "stick cap body"),
                                     ("../../stage1_sticks/hardware/stick_cap_end.stl", "stick cap end")]),
     ],
+    "handle_A": [      # stage 1: clamshell handle, 401230 LiPo (both halves, split face down)
+        ("PLA", "PLA fine", "PLA", [("../../stage1_sticks/hardware/handle/handle_A_bottom.stl", "handle A bottom"),
+                                    ("../../stage1_sticks/hardware/handle/handle_A_top.stl", "handle A top")]),
+    ],
+    "handle_B": [      # stage 1: clamshell handle, E-flite 150 mAh LiPo
+        ("PLA", "PLA fine", "PLA", [("../../stage1_sticks/hardware/handle/handle_B_bottom.stl", "handle B bottom"),
+                                    ("../../stage1_sticks/hardware/handle/handle_B_top.stl", "handle B top")]),
+    ],
     "skin_test": [     # skin I3 again, fine layers + ironing, to compare with the first one
         ("PLA", "PLA skin", "PLA", [("print/tiles/skins/skin_I3.3mf", "skin I3 fine")]),
     ],
