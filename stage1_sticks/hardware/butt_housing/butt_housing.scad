@@ -1,8 +1,9 @@
 // ============================================================================
 // SMART TENOR STICK: BUTT-END HOUSING v6 (owner's spec, 6 Dec 2026)
-// 3 parts: 1 lower cradle + rear bulkhead + stepped wood insert (PETG / tough PLA)
+// 4 parts: 1 lower cradle + rear bulkhead + stepped wood insert (PETG / tough PLA)
 //          2 top cover shell (PETG / tough PLA)
-//          3 tethered TPU end cap with USB-C dust plug and switch pocket (TPU 95A)
+//          3 end cap with USB-C dust plug (PLA, clicks onto the spigot)
+//          4 tether: housing ring + strap + cap ring (TPU 95A)
 // Battery: 500839 LiPo inside a 9.5 x 65 mm bore drilled in the stick's butt end.
 // Board: XIAO nRF52840 Sense sanded to 16.5 mm wide. Switch: SS-12D00G3.
 //
@@ -18,9 +19,9 @@
 //  * No side snap grooves (0.9 mm walls): the cover's front end hooks under a 45 deg lip
 //    on the shoulder and its rear end is clamped by the TPU tether ring and the grip tape.
 //  * Tether groove 0.5 deep (1.0 would cut through the wall by the board's corners).
-//  * No 3.2 mm switch pocket in the cap: 4.7 off-axis it broke through the dome; the
-//    cap's hollow already clears the 2.2 mm toggle by 0.8.
-//  * USB-C plug tongue 4.5 long (to the cap's rim) so the cap prints rim down, no support.
+//  * No 3.2 mm switch pocket in the cap: the cap's 45 deg cone clears the 2.2 mm toggle by 0.9.
+//  * Cap in PLA (6 Dec): hollow and tether groove are 45 deg, so it prints rim down, no support;
+//    the TPU is only the tether (part 4).
 // ============================================================================
 
 part = "assembled";   // "part1", "part2", "part3", "assembled", "exploded";
@@ -78,15 +79,25 @@ SW_KNOB = [1.6, 1.6, 2.2];       // knob x, y, and how far it stands off the bod
 SW_RECESS = [SW_BODY[0] + 0.2, SW_BODY[1] + 0.2, 0.8];   // x, y, depth (inside face)
 SW_SLOT = [4.6, 2.1];            // x (knob + travel), y
 
-// --- cap ---
-CAP_H   = 10.0;
-CAP_IN_D= 4.5;                   // hollow depth from the rim
+// --- cap (PLA, 6 Dec) and tether (TPU) ---
+// The cap is rigid PLA; only the tether (a ring in the housing's tether groove, a ring in the
+// cap's groove, and the strap between) is TPU. The cap clicks over the spigot with a small 45 deg
+// bead: CAP_BEAD - CAP_FIT = 0.1 mm interference stretches the 0.75 mm skirt ~1.2 %, inside
+// PLA's elastic range. Too tight or too loose on a test print: change CAP_FIT.
+CAP_CYL = 5.2;                   // straight band behind the rim: carries the tether groove
+CAP_H   = CAP_CYL + R;           // 14.5: rim to the dome's top
 CAP_ID  = OD - 3.0;
-TONGUE  = [8.3, 2.4, 4.5];
-STRAP   = [2.5, 0.8, 28.0];      // width, thickness, length
-RING_W  = 3.0;
+CAP_FIT = 0.1;                   // skirt over the spigot: radial clearance
+CAP_BEAD= 0.2;                   // snap bead, 45 deg both sides, into the spigot's groove
+CAP_GROOVE = [3.6, 2.0, 0.5];    // tether groove: centre depth from the rim, flat width, depth (45 deg sides)
+TONGUE  = [8.1, 2.3];            // USB-C dust plug, PLA: slimmer than the socket's 8.34 x 2.56
+PLUG_IN = SPIG_L;                // enters the socket 1.5 mm; must reach the rim (= the bed when printed)
+STRAP   = [2.5, 0.8, 28.0];      // width, thickness, length (between the rings)
+RING_W  = 3.0;                   // housing ring, in the 3.2 mm tether groove
 RING_T  = 0.8;
 RING_ID = 2 * (R - TG_D) + 0.1;
+RING2_W = CAP_GROOVE[1] - 0.2;   // cap ring, in the cap's groove
+RING2_ID= 2 * (R - CAP_GROOVE[2]) + 0.1;
 
 module stadium(w, h) { hull() for (s = [-1, 1]) translate([s * (w - h) / 2, 0]) circle(d = h); }
 
@@ -186,25 +197,52 @@ module cap_world() {
                 translate([-20, -20, zc - 20]) cube([40, 40, 20]);
             }
         }
-        translate([0, 0, -0.01]) cylinder(r = R_SPIG + 0.15, h = SPIG_L + 0.1);          // skirt
-        translate([0, 0, SPIG_L - CAP_IN_D]) cylinder(d = CAP_ID, h = CAP_IN_D);           // hollow
-        // no separate switch pocket: the toggle (2.2 proud) clears the hollow's ceiling by 0.8, and
-        // a 3.2 mm pocket 4.7 off-axis would break through the dome (only ~4 mm deep there)
+        translate([0, 0, -0.01]) cylinder(r = R_SPIG + CAP_FIT, h = SPIG_L + 0.1);       // skirt
+        cap_hollow();
+        // tether groove, 45 deg sides (prints rim down without support)
+        zg = SPIG_L - CAP_GROOVE[0]; w = CAP_GROOVE[1]; d = CAP_GROOVE[2];
+        rotate_extrude() polygon([[R + 0.01, zg - w / 2 - d - 0.01], [R - d, zg - w / 2], [R - d, zg + w / 2], [R + 0.01, zg + w / 2 + d + 0.01]]);
+        // no separate switch pocket: the toggle (2.2 proud) clears the cone by 0.9
     }
-    // friction bead inside the skirt
-    translate([0, 0, 0.55]) difference() { cylinder(r = R_SPIG + 0.15, h = 0.4); cylinder(r = R_SPIG + 0.15 - BEAD, h = 0.4); }
-    // USB-C dust plug, from the ceiling to the rim
-    translate([0, USB_Y, SPIG_L - CAP_IN_D]) linear_extrude(TONGUE[2]) offset(r = 0.3) offset(delta = -0.3) square([TONGUE[0], TONGUE[1]], center = true);
+    // snap bead inside the skirt: a 45 deg ridge that clicks into the spigot's groove (z 0.5-1.0)
+    rs = R_SPIG + CAP_FIT;
+    rotate_extrude() polygon([[rs + 0.01, 0.75 - CAP_BEAD], [rs + 0.01, 0.75 + CAP_BEAD], [rs - CAP_BEAD, 0.75]]);
+    // USB-C dust plug, from the cone's flat top to PLUG_IN into the socket
+    translate([0, USB_Y, SPIG_L - CAP_TOP_D - 0.1]) linear_extrude(PLUG_IN - (SPIG_L - CAP_TOP_D - 0.1)) offset(r = 0.3) offset(delta = -0.3) square([TONGUE[0], TONGUE[1]], center = true);
 }
 
-module ring() { difference() { cylinder(d = RING_ID + 2 * RING_T, h = RING_W); translate([0, 0, -0.1]) cylinder(d = RING_ID, h = RING_W + 0.2); } }
-
-// cap for printing: rim on the bed, dome up; strap and ring flat on the bed beside it
-module part3() {
-    translate([0, 0, SPIG_L]) rotate([0, 180, 0]) cap_world();
-    translate([R - 0.4, -STRAP[0] / 2, 0]) cube([STRAP[2] + 0.8, STRAP[0], STRAP[1]]);
-    translate([R + STRAP[2] + RING_ID / 2 + RING_T, 0, 0]) ring();
+// The cap's inside, printed rim down with no flat roof wider than CAP_TOP_R * 2: the skirt's
+// ledge is a 45 deg chamfer, the hollow is straight-sided to CAP_D0, then a 45 deg cone up to
+// a small flat top. The switch knob (2.2 proud, out to r 6.2) clears the cone by 0.9.
+CAP_D0    = 3.0;                 // hollow depth from the rim before the cone starts
+CAP_TOP_R = 3.0;                 // flat top of the cone: a 6 mm bridge
+CAP_TOP_D = CAP_D0 + CAP_ID / 2 - CAP_TOP_R;   // 7.8: depth of the flat top from the rim
+module cap_hollow() {
+    rs = R_SPIG + CAP_FIT;       // skirt's inside radius
+    ri = CAP_ID / 2;
+    rotate_extrude($fn = 96) polygon([
+        [0, SPIG_L + 0.1], [rs, SPIG_L + 0.1], [rs, 0],            // skirt (depth 0 - SPIG_L)
+        [ri, -(rs - ri)],                                           // 45 deg ledge
+        [ri, SPIG_L - CAP_D0],                                      // straight side
+        [CAP_TOP_R, SPIG_L - CAP_TOP_D],                            // 45 deg cone
+        [0, SPIG_L - CAP_TOP_D]]);
 }
+
+module ring(id = RING_ID, w = RING_W) { difference() { cylinder(d = id + 2 * RING_T, h = w); translate([0, 0, -0.1]) cylinder(d = id, h = w + 0.2); } }
+module ring2() { ring(RING2_ID, RING2_W); }
+
+// part 3, PLA: the cap, rim on the bed, dome up
+module part3() { translate([0, 0, SPIG_L]) rotate([0, 180, 0]) cap_world(); }
+
+// part 4, TPU: the tether, flat on the bed: housing ring, strap, cap ring
+module part4() {
+    ra = RING_ID / 2 + RING_T; rb = RING2_ID / 2 + RING_T;
+    ring();
+    translate([ra - 0.4, -STRAP[0] / 2, 0]) cube([STRAP[2] + 0.8, STRAP[0], STRAP[1]]);
+    translate([ra + STRAP[2] + rb, 0, 0]) ring2();
+}
+// cap ring in place (for the drawings)
+module ring2_world() { translate([0, 0, SPIG_L - CAP_GROOVE[0] - RING2_W / 2]) ring2(); }
 
 module board() {   // for the drawings: PCB, USB-C shell, shield
     color("ForestGreen") translate([-PCB_W / 2, PCB_BOT, USB_OVER]) cube([PCB_W, PCB_T, PCB_L]);
@@ -322,7 +360,8 @@ else if (part == "assembledB") {
     color("DimGray") part1B_world();
     color("SlateGray", 0.45) part2B_world();
     color("SteelBlue") cap_world();
-    color("SteelBlue") translate([0, 0, TG_Z0 + 0.1]) ring();
+    color("Orange") translate([0, 0, TG_Z0 + 0.1]) ring();
+    color("Orange") ring2_world();
     board(); eflite(); stick_B();
 } else if (part == "cutawayB") {
     difference() {
@@ -337,6 +376,7 @@ else if (part == "boardonly") board();
 else if (part == "part1") part1();
 else if (part == "part2") translate([0, 0, -BULK]) part2();      // printed standing on its rear edge
 else if (part == "part3") part3();
+else if (part == "part4") part4();
 else if (part == "exploded") {
     color("DimGray") part1();
     color("SlateGray") translate([0, 14, 0]) part2();
@@ -346,6 +386,7 @@ else if (part == "exploded") {
     color("DimGray") part1();
     color("SlateGray", 0.5) part2();
     color("SteelBlue") cap_world();
-    color("SteelBlue") translate([0, 0, TG_Z0 + 0.1]) ring();
+    color("Orange") translate([0, 0, TG_Z0 + 0.1]) ring();
+    color("Orange") ring2_world();
     board();
 }

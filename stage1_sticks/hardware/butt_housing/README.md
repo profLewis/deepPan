@@ -2,13 +2,14 @@
 
 A round housing on the butt end of a 12.7 mm tenor stick. The 500839 LiPo (4.8 x 7.6 x 38.8 mm)
 lives inside a 9.5 x 65 mm bore drilled in the wood; the housing holds a XIAO nRF52840 Sense
-sanded to 16.5 mm wide, an SS-12D00G3 slide switch, and a TPU cap with a USB-C dust plug.
+sanded to 16.5 mm wide, an SS-12D00G3 slide switch, and a PLA end cap with a USB-C dust plug, tethered by a TPU strap.
 
 | Part | Material | Print | Time, mass |
 | --- | --- | --- | --- |
 | 1 cradle + rear bulkhead + stepped tenon | PLA / PETG | standing on its rear face | 36 min, 4.0 g |
 | 2 top cover | PLA / PETG | standing on its rear edge | (same plate as 1) |
-| 3 end cap + tether strap + ring | TPU 95A | rim down, strap and ring flat | 14 min, 1.4 g |
+| 3 end cap with USB-C dust plug | PLA | rim down (same plate as 1 and 2) | 2.5 g |
+| 4 tether: housing ring + strap + cap ring | TPU 95A | flat | 9 min, 0.4 g |
 
 No supports. Bambu projects: `stage2_mockup/hardware/print/housing_v6/housing_v6_PLA.3mf` and
 `housing_v6_TPU.3mf`. Source: `butt_housing.scad` (`part = "part1"`, ...); `make_housing.sh`
@@ -28,9 +29,21 @@ rebuilds the STLs and previews. `housing_sections.png`: section along the axis a
 - **Tether groove 0.3 mm deep, not 1.0.** Deeper cut through the wall by the board's corners and
   left single-line walls the slicer rejected. The ring sits 0.5 mm proud, under the tape.
 - **No 3.2 mm switch pocket in the cap.** 4.7 mm off-axis it broke through the dome; the cap's
-  4.5 mm hollow already clears the toggle (2.2 mm proud) by 0.8 mm.
-- **USB-C plug tongue 4.5 mm long (spec 4.0)**, so it starts at the cap's rim and the cap prints
-  rim down without support. It enters the socket 1.5 mm.
+  hollow already clears the toggle (2.2 mm proud) by 0.9 mm.
+- **USB-C plug tongue runs from the hollow's top to the rim**, so the cap prints rim down
+  without support. It enters the socket 1.5 mm.
+- **Cap in PLA, tether in TPU (6 Dec, owner's call).** The cap is rigid; only the tether flexes.
+  - **Inside:** no flat roof. Straight-sided to 3 mm, then a 45 deg cone to a 6 mm top (cut to
+    ~4 mm by the plug); the skirt's ledge is a 45 deg chamfer. Thinnest wall 1.0 mm (at the groove).
+  - **Fit:** the skirt clicks over the spigot with a 0.2 mm 45 deg bead into the spigot's groove,
+    0.1 mm interference (`CAP_BEAD`, `CAP_FIT`): about 1.2 % stretch of the 0.75 mm skirt, inside
+    PLA's elastic range. Print the cap first and adjust `CAP_FIT` if it's too tight or loose.
+  - **Plug:** 8.1 x 2.3 mm (`TONGUE`), slimmer than the socket's 8.34 x 2.56, since PLA can't squash.
+  - **Tether:** the cap is 4.5 mm longer (14.5 mm) for a 2 mm groove with 45 deg sides,
+    3.6 mm behind the rim (nearer the rim the skirt is only 0.75 mm thick). Part 4 is a ring for
+    the housing's groove and a ring for the cap's, joined by the 28 mm strap.
+  - `housing_part3.stl` and `housing_part4.stl` were built with manifold3d from the same numbers
+    (no OpenSCAD on the Intel Mac); re-run `make_housing.sh` where OpenSCAD is installed.
 - Front ends of the board pocket, the under-board cavity and the cover's hollow taper at 45 deg
   into the 5.5 mm wire bore, so nothing has a flat roof when printed upright.
 
@@ -43,8 +56,8 @@ rebuilds the STLs and previews. `housing_sections.png`: section along the axis a
 4. Switch into its recess on the inside of the bulkhead (toggle through the slot); board onto the
    rails, USB-C into its opening (flush with the rear face).
 5. Cover on: front end under the shoulder lip, then drop it on.
-6. TPU ring over the rear end into its groove, cap onto the spigot; grip tape over the lot,
-   starting over the ring.
+6. Tether's small ring into the cap's groove, its big ring over the rear end into the housing's
+   groove; click the cap onto the spigot; grip tape over the lot, starting over the big ring.
 
 Check fits on a test print before epoxying: snap and plug fits depend on the printer.
 
@@ -56,8 +69,8 @@ across the stick in the rear bulkhead (long side across, knob sliding sideways t
 
 ## Version B: E-flite 150 mAh on a half-lap
 `housing_part1B.stl` (cradle + sleeve) and `housing_part2B.stl` (cover), both printed split face
-down; same TPU cap (`housing_part3.stl`). Bambu: `stage2_mockup/hardware/print/housing_v6B/`
-(PLA 38 min, 10.4 g; TPU 14 min). Pod 90 mm from the cap tip (A: 40 mm).
+down; same cap and tether (`housing_part3.stl`, `housing_part4.stl`). Bambu: `stage2_mockup/hardware/print/housing_v6B/`
+(PLA with the cap 45 min, 12.5 g; TPU tether 9 min). Pod 90 mm from the cap tip (A: 40 mm).
 
 1. Cut the stick's end to a flat 0.5 mm below centre (remove 6.85 mm of the 12.7), 44 mm long.
 2. Battery on the flat, its black plug block toward the board; the pigtail plug sits in the
