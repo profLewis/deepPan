@@ -23,7 +23,8 @@
 //  * USB-C plug tongue 4.5 long (to the cap's rim) so the cap prints rim down, no support.
 // ============================================================================
 
-part = "assembled";   // "part1", "part2", "part3", "assembled", "exploded"
+part = "assembled";   // "part1", "part2", "part3", "assembled", "exploded";
+                      // version B (E-flite): "part1B", "part2B", "assembledB", "cutawayB"
 $fn = 96;
 
 // --- main sizes ---
@@ -69,8 +70,13 @@ TG_D    = 0.3;
 // --- openings in the bulkhead ---
 USB_CUT = [9.2 + 0.25, 3.4 + 0.25];
 SW_Y    = -4.7;
-SW_RECESS = [2.85, 6.85, 0.8];   // x, y, depth (inside face)
-SW_SLOT = [2.1, 4.6];
+// SS-12D00G3 lying across the stick (long side along x, knob slides sideways): the owner's
+// switch (photo, 6 Dec) looks ~8.5 x 3.6 mm, bigger than the brief's 6.7 x 2.7; upright it
+// would hit the board and the wall. Measure it and set SW_BODY: room for up to ~10 x 4.5.
+SW_BODY = [8.7, 3.7, 3.8];       // x (long), y, z (depth, pins excluded)
+SW_KNOB = [1.6, 1.6, 2.2];       // knob x, y, and how far it stands off the body
+SW_RECESS = [SW_BODY[0] + 0.2, SW_BODY[1] + 0.2, 0.8];   // x, y, depth (inside face)
+SW_SLOT = [4.6, 2.1];            // x (knob + travel), y
 
 // --- cap ---
 CAP_H   = 10.0;
@@ -119,9 +125,13 @@ module interior() {
     }
     // wire bore through shoulder and tenon
     translate([0, 0, Z_CR1 - 3]) cylinder(d = BORE, h = 40);
+    usb_switch_cuts();
+}
+
+module usb_switch_cuts() {
     // USB-C opening
     translate([0, USB_Y, -1]) linear_extrude(BULK + 1.2) stadium(USB_CUT[0], USB_CUT[1]);
-    // switch: recess in the inside face, slot through for the toggle
+    // switch: recess in the inside face, slot through for the knob
     translate([-SW_RECESS[0] / 2, SW_Y - SW_RECESS[1] / 2, BULK - SW_RECESS[2]]) cube([SW_RECESS[0], SW_RECESS[1], SW_RECESS[2] + 0.5]);
     translate([-SW_SLOT[0] / 2, SW_Y - SW_SLOT[1] / 2, -1]) cube([SW_SLOT[0], SW_SLOT[1], BULK + 2]);
 }
@@ -200,10 +210,128 @@ module board() {   // for the drawings: PCB, USB-C shell, shield
     color("ForestGreen") translate([-PCB_W / 2, PCB_BOT, USB_OVER]) cube([PCB_W, PCB_T, PCB_L]);
     color("Silver") translate([0, USB_Y, 0]) linear_extrude(7.3) stadium(8.9, USB_SH);
     color("Silver") translate([-6.5, PCB_TOP, 9]) cube([13, 2.4, 12]);
-    color("Gold") translate([-1.35, SW_Y - 3.35, BULK - 0.8]) cube([2.7, 6.7, 3.5]);   // switch body
+    color("Gold") translate([-SW_BODY[0] / 2, SW_Y - SW_BODY[1] / 2, BULK - 0.8]) cube(SW_BODY);   // switch body
+    color("White") translate([-SW_KNOB[0] / 2, SW_Y - SW_KNOB[1] / 2, BULK - 0.8 - SW_KNOB[2]]) cube(SW_KNOB);
+    color("Silver") for (dx = [-2.5, 0, 2.5]) translate([dx - 0.25, SW_Y - 0.25, BULK - 0.8 + SW_BODY[2]]) cube([0.5, 0.5, 3.0]);
 }
 
-if (part == "p2world") part2();
+
+// ============================================================================
+// VERSION B: E-flite 150 mAh (EFLB1501S45) on a half-lap flat in the stick
+// The pack (with its black plug block) lies on a flat cut in the stick's end; the white
+// pigtail plug faces the board. Parts 1 and 2 run on over the battery as an 18.6 mm sleeve
+// and end in a collar on the full-round stick. Both halves print split face down.
+// ============================================================================
+BAT_B   = [12.2, 5.5, 42.5];     // pack incl. its black plug block: measure and adjust
+PLUG_L  = 5.5;                   // white pigtail plug standing out of the block
+BAT_Z0  = USB_OVER + PCB_L + PLUG_L + 2.5;   // 30.5: battery's plug end (room to bend the wires)
+FLAT_Y  = -0.5;                  // the half-lap flat = battery's bottom face
+BAY_W   = BAT_B[0] + 0.4;        // 12.6
+BAY_TOP = FLAT_Y + BAT_B[1] + 0.4;           // 5.4 (1.0 mm wall at the bay's corners)
+Z_BAY1  = BAT_Z0 + BAT_B[2] + 1.0;           // 74: battery bay ends, stick full round again
+COLLAR  = 8.0;
+R_TIP   = 7.0;                   // collar's front radius (0.45 wall on the stick)
+Z_B1    = Z_BAY1 + COLLAR;       // 82: front end of the sleeve
+R_WOOD  = WOOD_OD / 2 + 0.1;
+Z_W0    = BAT_Z0 - 0.5;          // the stick's end face
+PIN_ZS  = [BAT_Z0 + 5, Z_BAY1 - 5];          // 1.75 mm filament alignment pins
+PIN_X   = (BAY_W / 2 + sqrt(R * R - SPLIT * SPLIT)) / 2;
+
+module outer_B() {
+    union() {
+        cylinder(r = R_SPIG, h = SPIG_L);
+        translate([0, 0, SPIG_L]) cylinder(r1 = R_SPIG, r2 = R, h = CHAMF);
+        translate([0, 0, SPIG_L + CHAMF]) cylinder(r = R, h = Z_BAY1 - SPIG_L - CHAMF);
+        translate([0, 0, Z_BAY1]) cylinder(r1 = R, r2 = R_TIP, h = COLLAR);
+    }
+}
+
+module interior_B() {
+    TGE = TG_Z0 + TG_W + 0.4;
+    // PCB pocket (USB-C flush with the rear face)
+    translate([-POCKET_W / 2, PCB_BOT, USB_OVER - 0.05]) cube([POCKET_W, SPLIT - PCB_BOT + 0.01, PCB_L + 0.6]);
+    // cavity under the board (inside the rails)
+    intersection() {
+        translate([0, 0, BULK]) cylinder(r = R_IN, h = Z_CR1 - BULK);
+        translate([-(POCKET_W / 2 - RAIL), -20, 0]) cube([POCKET_W - 2 * RAIL, 20 + PCB_BOT + 0.01, 60]);
+    }
+    // hollow over the board (>= 0.8 wall left under the tether groove)
+    intersection() {
+        union() {
+            translate([0, 0, BULK - 0.01]) cylinder(r = R - TG_D - 0.8, h = Z_CR1 - BULK);
+            translate([0, 0, TGE]) cylinder(r = R_IN, h = Z_CR1 - TGE);
+        }
+        translate([-20, SPLIT - 0.01, 0]) cube([40, 20, 60]);
+    }
+    // chamber in front of the board: the pigtail plug and the wires down to the switch
+    translate([-BAY_W / 2, -4, Z_CR1 - 1.5]) cube([BAY_W, BAY_TOP + 4, BAT_Z0 - Z_CR1 + 1.6]);
+    // battery bay
+    translate([-BAY_W / 2, FLAT_Y, BAT_Z0]) cube([BAY_W, BAY_TOP - FLAT_Y, Z_BAY1 - BAT_Z0 + 0.01]);
+    // the stick: half-lapped under the battery, full round in the collar
+    intersection() {
+        translate([0, 0, Z_W0]) cylinder(r = R_WOOD, h = Z_BAY1 - Z_W0 + 0.02);
+        translate([-20, -20, 0]) cube([40, 20 + FLAT_Y + 0.01, 200]);
+    }
+    translate([0, 0, Z_BAY1]) cylinder(r = R_WOOD, h = COLLAR + 1);
+    usb_switch_cuts();
+}
+
+module pin_holes_B() {
+    for (x = [-PIN_X, PIN_X], z = PIN_ZS) translate([x, SPLIT, z]) rotate([90, 0, 0]) cylinder(d = 1.95, h = 4.6, center = true);
+}
+
+module part1B_world() {
+    difference() {
+        outer_B();
+        interior_B();
+        grooves();
+        translate([-20, SPLIT, -1]) cube([40, 20, 200]);
+        pin_holes_B();
+    }
+}
+
+module part2B_world() {
+    difference() {
+        intersection() { outer_B(); translate([-20, SPLIT, BULK]) cube([40, 20, 200]); }
+        interior_B();
+        grooves();
+        pin_holes_B();
+    }
+}
+
+module eflite() {   // for drawings: pack, black plug block, white pigtail plug
+    color("RoyalBlue") translate([-BAT_B[0] / 2, FLAT_Y, BAT_Z0 + 7]) cube([BAT_B[0], BAT_B[1], BAT_B[2] - 7]);
+    color("Black") translate([-BAT_B[0] / 2, FLAT_Y, BAT_Z0]) cube([BAT_B[0], BAT_B[1], 7]);
+    color("White") translate([-2.5, FLAT_Y + BAT_B[1] / 2 - 1.6, BAT_Z0 - PLUG_L]) cube([5, 3.2, PLUG_L]);
+}
+
+module stick_B(len = 140) {   // the stick, half-lapped
+    color("BurlyWood") difference() {
+        translate([0, 0, Z_W0]) cylinder(d = WOOD_OD, h = len - Z_W0);
+        translate([-10, FLAT_Y, Z_W0 - 1]) cube([20, 10, Z_BAY1 - Z_W0 + 1]);
+    }
+}
+
+if (part == "p1Bworld") part1B_world();
+else if (part == "p2Bworld") part2B_world();
+else if (part == "efliteonly") eflite();
+else if (part == "stickB") stick_B();
+else if (part == "part1B") rotate([-90, 0, 0]) translate([0, -SPLIT, 0]) part1B_world();   // split face down
+else if (part == "part2B") rotate([90, 0, 0]) translate([0, -SPLIT, 0]) part2B_world();    // split face down
+else if (part == "assembledB") {
+    color("DimGray") part1B_world();
+    color("SlateGray", 0.45) part2B_world();
+    color("SteelBlue") cap_world();
+    color("SteelBlue") translate([0, 0, TG_Z0 + 0.1]) ring();
+    board(); eflite(); stick_B();
+} else if (part == "cutawayB") {
+    difference() {
+        union() { color("DimGray") part1B_world(); color("SlateGray") part2B_world(); color("SteelBlue") cap_world(); }
+        translate([0, -20, -20]) cube([40, 40, 200]);
+    }
+    board(); eflite();
+    difference() { stick_B(); translate([0, -20, -20]) cube([40, 40, 200]); }
+} else if (part == "p2world") part2();
 else if (part == "capworld") cap_world();
 else if (part == "boardonly") board();
 else if (part == "part1") part1();

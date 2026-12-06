@@ -92,6 +92,11 @@ BATCHES = {
                                     ("../../stage1_sticks/hardware/butt_housing/housing_part2.stl", "part 2 cover")]),
         ("TPU", "TPU", "TPU 95A", [("../../stage1_sticks/hardware/butt_housing/housing_part3.stl", "part 3 TPU cap")]),
     ],
+    "housing_v6B": [   # stage 1: butt-end housing v6, version B (E-flite on a half-lap)
+        ("PLA", "PLA fine", "PLA", [("../../stage1_sticks/hardware/butt_housing/housing_part1B.stl", "part 1B cradle + sleeve"),
+                                    ("../../stage1_sticks/hardware/butt_housing/housing_part2B.stl", "part 2B cover")]),
+        ("TPU", "TPU", "TPU 95A", [("../../stage1_sticks/hardware/butt_housing/housing_part3.stl", "part 3 TPU cap")]),
+    ],
     "skin_test": [     # skin I3 again, fine layers + ironing, to compare with the first one
         ("PLA", "PLA skin", "PLA", [("print/tiles/skins/skin_I3.3mf", "skin I3 fine")]),
     ],

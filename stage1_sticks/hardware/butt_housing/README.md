@@ -47,3 +47,24 @@ rebuilds the STLs and previews. `housing_sections.png`: section along the axis a
    starting over the ring.
 
 Check fits on a test print before epoxying: snap and plug fits depend on the printer.
+
+## Switch (6 Dec, from the owner's photo)
+The SS-12D00G3 in hand looks ~8.5 x 3.6 mm, bigger than the brief's 6.7 x 2.7. It now lies
+across the stick in the rear bulkhead (long side across, knob sliding sideways through a
+4.6 x 2.1 slot), 4.7 mm below the axis: room for a body up to ~10 x 4.5 mm. Measure it and set
+`SW_BODY` in `butt_housing.scad`. Both versions use this.
+
+## Version B: E-flite 150 mAh on a half-lap
+`housing_part1B.stl` (cradle + sleeve) and `housing_part2B.stl` (cover), both printed split face
+down; same TPU cap (`housing_part3.stl`). Bambu: `stage2_mockup/hardware/print/housing_v6B/`
+(PLA 38 min, 10.4 g; TPU 14 min). Pod 90 mm from the cap tip (A: 40 mm).
+
+1. Cut the stick's end to a flat 0.5 mm below centre (remove 6.85 mm of the 12.7), 44 mm long.
+2. Battery on the flat, its black plug block toward the board; the pigtail plug sits in the
+   chamber in front of it, wires down under the board to the switch and BAT pads.
+3. Stick into part 1B (the collar fits the round stick beyond the flat), board on its rails,
+   switch in its recess, then part 2B with 4 pins of 1.75 mm filament (~4.4 mm long).
+4. Tether ring, cap, grip tape over the lot.
+
+Measure the pack (with its block) and the plug: `BAT_B` and `PLUG_L` in the .scad. Checked:
+no clashes, battery 0.2 mm clear, slices without supports.
