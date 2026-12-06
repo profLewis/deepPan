@@ -1,6 +1,7 @@
 """Live monitor for the tenor_stick_midi firmware: connects over BLE, prints every MIDI note and
 HitDetail packet. Usage: python stage1_sticks/host/stick_monitor.py [seconds] [name]
-(Disconnect the stick in Audio MIDI Setup first: it accepts one connection at a time.)"""
+If the Mac is already connected to the stick (Audio MIDI Setup), the stick doesn't advertise;
+on macOS the monitor then attaches to that existing connection instead."""
 import asyncio, math, struct, sys, time
 from bleak import BleakClient, BleakScanner
 
@@ -44,9 +45,30 @@ def on_hit(_, data: bytearray):
           f"orientation pitch {pitch:6.1f} roll {roll:6.1f} yaw {yaw:6.1f}  missed {missed}", flush=True)
 
 
+async def already_connected():
+    """macOS: a peripheral the system is already connected to (e.g. by Audio MIDI Setup)."""
+    try:
+        from bleak.backends.corebluetooth.CentralManagerDelegate import CentralManagerDelegate
+        from bleak.backends.device import BLEDevice
+        from CoreBluetooth import CBUUID
+    except ImportError:
+        return None
+    mgr = CentralManagerDelegate()
+    await mgr.wait_until_ready()
+    uuid = CBUUID.UUIDWithString_("03B80E5A-EDE8-4B33-A751-6CE34EC4C700")   # BLE MIDI service
+    for p in mgr.central_manager.retrieveConnectedPeripheralsWithServices_([uuid]):
+        if p.name() == NAME:
+            return BLEDevice(p.identifier().UUIDString(), p.name(), (p, mgr))
+    return None
+
+
 async def main():
-    print(f"looking for {NAME} (shake it to wake it) ...", flush=True)
-    dev = await BleakScanner.find_device_by_name(NAME, timeout=30)
+    dev = await already_connected()
+    if dev is not None:
+        print(f"{NAME} is already connected to this Mac: attaching to that connection", flush=True)
+    else:
+        print(f"looking for {NAME} (shake it to wake it) ...", flush=True)
+        dev = await BleakScanner.find_device_by_name(NAME, timeout=30)
     if dev is None:
         print("not found"); return
     async with BleakClient(dev) as c:
