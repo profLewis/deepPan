@@ -10,7 +10,9 @@
 //  * Hit: net acceleration (gravity removed using the orientation) above 2.8 g AND a rise of
 //    at least 1.5 g over the last 3 samples (an impact, not a shake). Note On goes out one
 //    sample later (VEL_SAMPLES), velocity the harder of the swing speed (peak |gyro| over the
-//    ~10 ms before impact) and the impact g so far. 35 ms lockout, Note Off at 25 ms.
+//    ~10 ms before impact) and the impact g so far (2.8 -> 20, 25 g -> 127). 35 ms lockout;
+//    within 80 ms of a hit, one under 30 % of its peak g is a rebound: no note (HitDetail
+//    with velocity 0). Note Off at 25 ms.
 //  * 3.5 ms after the trigger a 27-byte HitDetail is notified on a custom characteristic:
 //    timestamp, note, velocity, peak net g and peak gyro over the window, pre-impact swing
 //    speed, orientation and gyro vector at the trigger, samples missed (for M5, M6, tuning).
@@ -43,7 +45,9 @@
 #define NOTE_LEN_MS        25UL
 #define VEL_MIN            20
 #define VEL_MAX            127
-#define VEL_FULL_G         16.0f             // impact g that gives VEL_MAX
+#define VEL_FULL_G         25.0f             // impact g that gives VEL_MAX (hard taps reach 19-25 g)
+#define BOUNCE_MS          80UL              // a hit this soon after the last one, and
+#define BOUNCE_FRAC        0.3f              // under this fraction of its peak g, is a rebound
 #define SPIKE_G            1.5f              // a hit must rise this much over the last 3 samples
                                              // (impacts do in 1-2; a hard shake rises ~0.4 g)
 #define VEL_SAMPLES        2                 // samples of impact g before the Note On (1 = at once)
@@ -172,6 +176,8 @@ uint8_t  netIdx = 0;
 bool     notePending = false;
 uint8_t  pendLeft = 0;
 float    velSwingF = -1;                     // swing velocity (0-1), or -1 for a tap
+float    lastPeakNet = 0;                    // peak g of the last played hit
+uint32_t lastNoteMs = 0;
 HitDetail hd;
 
 // ---------------- MIDI ----------------
@@ -349,23 +355,29 @@ void loop() {
             }
             if (notePending) {
                 if (pendLeft > 0) pendLeft--;
-                else {                                              // velocity: the harder of swing and impact
+                else {
                     notePending = false;
-                    float fg = constrain((peakNet - HIT_THRESH_G) / (VEL_FULL_G - HIT_THRESH_G), 0.0f, 1.0f);
-                    float f = fmaxf(velSwingF, fg);
-                    uint8_t vel = VEL_MIN + (uint8_t)(f * (VEL_MAX - VEL_MIN) + 0.5f);
                     hd.note = pickNote();
-                    if (noteOn) midiSend(0x80, hd.note, 0);         // previous note still sounding
-                    midiSend(0x90, hd.note, vel);                   // first thing out
-                    noteOn = true; noteOffAtMs = nowMs + NOTE_LEN_MS;
-                    hd.velocity = vel;
-                    digitalWrite(LED_BLUE, LOW); ledOffAtMs = nowMs + 30;
+                    if (nowMs - lastNoteMs < BOUNCE_MS && peakNet < BOUNCE_FRAC * lastPeakNet) {
+                        hd.velocity = 0;                            // rebound: no note (HitDetail still sent)
+                    } else {                                        // velocity: the harder of swing and impact
+                        float fg = constrain((peakNet - HIT_THRESH_G) / (VEL_FULL_G - HIT_THRESH_G), 0.0f, 1.0f);
+                        float f = fmaxf(velSwingF, fg);
+                        uint8_t vel = VEL_MIN + (uint8_t)(f * (VEL_MAX - VEL_MIN) + 0.5f);
+                        if (noteOn) midiSend(0x80, hd.note, 0);     // previous note still sounding
+                        midiSend(0x90, hd.note, vel);               // first thing out
+                        noteOn = true; noteOffAtMs = nowMs + NOTE_LEN_MS;
+                        hd.velocity = vel;
+                        lastNoteMs = nowMs;
+                        digitalWrite(LED_BLUE, LOW); ledOffAtMs = nowMs + 30;
+                    }
                 }
             }
             if (inWindow) {
                 if (tUs - windowStartUs >= PEAK_WINDOW_US) {         // window over: details to the host
                     inWindow = false;
                     hd.peak_net_mg = (uint16_t)min(peakNet * 1000.0f, 65535.0f);
+                    if (hd.velocity > 0) lastPeakNet = peakNet;
                     hd.peak_gyro_dps = (uint16_t)min(peakGyro, 65535.0f);
                     hd.missed = missed; missed = 0;
                     if (Bluefruit.connected() && hitChr.notifyEnabled()) hitChr.notify(&hd, sizeof(hd));

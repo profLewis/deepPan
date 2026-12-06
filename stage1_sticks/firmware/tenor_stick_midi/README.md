@@ -22,11 +22,14 @@ measured. Hits not yet tested.
   least 1.5 g over the previous 3 samples (`SPIKE_G`): impacts rise that fast, shakes don't.
   Note On one sample later (`VEL_SAMPLES` = 2, +0.6 ms), velocity the harder of the swing speed
   (peak |gyro| over the ~10 ms before impact, 150 dps -> 20, 1800 dps -> 127) and the impact g
-  so far (2.8 g -> 20, 16 g -> 127), so wrist taps with little swing still read hard. 35 ms
-  lockout, Note Off after 25 ms. All `#define`s at the top.
+  so far (2.8 g -> 20, 25 g -> 127), so wrist taps with little swing still read hard. 35 ms
+  lockout. Rebounds: within 80 ms of a hit, one under 30 % of its peak g plays nothing
+  (`BOUNCE_MS`, `BOUNCE_FRAC`; its HitDetail has velocity 0). Note Off after 25 ms. All `#define`s at the top.
 - Live check: `python3 stage1_sticks/host/stick_monitor.py 60` prints every note and HitDetail
   (disconnect the stick in Audio MIDI Setup first). First test on the board, 6 Dec: velocity
-  20-127 following the swing; shakes triggered too (now rejected by the spike test).
+  20-127 following the swing; shakes triggered too (now rejected by the spike test). Second
+  test: 34 hits instead of 278, wrist taps 104-127; hard taps saturated at 16 g and rebounds
+  45-77 ms after hard hits played soft notes (now: 25 g scale, rebound test).
 - 3.5 ms after the trigger, a 27-byte **HitDetail** notify on service
   `19B10010-E8F2-537E-4F6C-D104768A1214`, characteristic `...0011...`: `t_us u32, note u8,
   velocity u8, peak_net_mg u16, peak_gyro_dps u16, swing_dps u16, q[4] i16 (w x y z, x 10000),

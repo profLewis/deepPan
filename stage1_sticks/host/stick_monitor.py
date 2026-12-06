@@ -40,6 +40,9 @@ def on_hit(_, data: bytearray):
     pitch = math.degrees(math.asin(max(-1, min(1, 2 * (w * y - z * x)))))
     roll = math.degrees(math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y)))
     yaw = math.degrees(math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)))
+    if vel == 0:
+        print(f"{ts()}    REBOUND ignored: peak {net / 1000:5.1f} g, swing {swing} dps", flush=True)
+        return
     hits.append((vel, net / 1000, swing))
     print(f"{ts()}    detail: swing {swing:4d} dps  peak {net / 1000:5.1f} g  peak gyro {gyro:4d} dps  "
           f"orientation pitch {pitch:6.1f} roll {roll:6.1f} yaw {yaw:6.1f}  missed {missed}", flush=True)
