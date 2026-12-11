@@ -70,6 +70,23 @@ TG_Z0   = SPIG_L + CHAMF + 0.4;  // tether groove
 TG_W    = 3.2;
 TG_D    = 0.3;
 
+// --- pins: cover to part 1 (11 Dec) ---
+// All point straight down (-y), the way the cover drops on. Two diamond-section pins on the
+// cover's 45 deg front face go into part 1's shoulder; two small keys beside the USB-C opening
+// (standing on the bed) go into slots open at part 1's rear face. They stop the cover sliding
+// back or sideways and hold it by a push fit. Diamond sections and pointed roofs print with no
+// supports and nothing floating. Too tight or loose: PIN_CL.
+PIN_X   = 4.25;                  // slant pins at x = +-PIN_X, centred at z = PIN_Z
+PIN_Z   = 26.6;
+PIN_A   = 1.0;                   // half-diagonal of the diamond (2.0 mm across)
+PIN_L   = 2.0;                   // below the face at the pin's centre
+PIN_CH  = 0.3;                   // tip chamfer
+PIN_CL  = 0.075;                 // clearance on each flat (pins and keys)
+KEY_X   = 6.3;                   // rear keys at x = +-KEY_X, beside the USB-C opening
+KEY_W   = 0.4;                   // half-width; straight sides KEY_H high, then a 45 deg point
+KEY_H   = 0.4;
+KEY_L   = 1.0;                   // depth into part 1
+
 // --- openings in the bulkhead ---
 USB_CUT = [9.2 + 0.25, 3.4 + 0.25];
 SW_Y    = -4.7;
@@ -168,16 +185,44 @@ module cover_region() {
     }
 }
 
+// a 2D profile drawn in (x, z), extruded along y from y0 to y1
+module ybar(y0, y1) { multmatrix([[1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0], [0, 0, 0, 1]]) translate([0, 0, -y1]) linear_extrude(y1 - y0) children(); }
+module diamond(xc, zc, a) { polygon([[xc, zc - a], [xc + a, zc], [xc, zc + a], [xc - a, zc]]); }
+PIN_YS = SPLIT + PIN_Z - Z_CR1;  // the face's height at a pin's centre
+module pins() {                  // on part 2
+    for (s = [-1, 1]) {
+        x = s * PIN_X; y0 = PIN_YS - PIN_L;
+        ybar(y0 + PIN_CH, PIN_YS + PIN_A + 0.9) diamond(x, PIN_Z, PIN_A);
+        hull() {
+            ybar(y0 + PIN_CH, y0 + PIN_CH + 0.01) diamond(x, PIN_Z, PIN_A);
+            ybar(y0, y0 + 0.01) diamond(x, PIN_Z, PIN_A - PIN_CH);
+        }
+        ybar(SPLIT - KEY_L, SPLIT + 0.6)
+            polygon([[s * KEY_X - KEY_W, 0], [s * KEY_X + KEY_W, 0], [s * KEY_X + KEY_W, KEY_H], [s * KEY_X, KEY_H + KEY_W], [s * KEY_X - KEY_W, KEY_H]]);
+    }
+}
+module pin_holes() {             // in part 1
+    c = PIN_CL; kh = KEY_H + c * (sqrt(2) - 1);
+    for (s = [-1, 1]) {
+        ybar(PIN_YS - PIN_L - 0.3, PIN_YS + PIN_A + 1.5) diamond(s * PIN_X, PIN_Z, PIN_A + c * sqrt(2));
+        x = s * KEY_X;
+        ybar(SPLIT - KEY_L - 0.2, SPLIT + 0.5)
+            polygon([[x - KEY_W - c, -0.5], [x + KEY_W + c, -0.5], [x + KEY_W + c, kh], [x, kh + KEY_W + c], [x - KEY_W - c, kh]]);
+    }
+}
+
 module part1() {
     difference() {
         outer_body();
         interior();
         grooves();
         cover_region();
+        pin_holes();
     }
 }
 
 module part2() {
+    pins();
     difference() {
         intersection() { outer_body(); cover_region(); }
         interior();

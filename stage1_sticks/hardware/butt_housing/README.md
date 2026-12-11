@@ -16,6 +16,14 @@ proud of the rim and stopped the cap going on over part 2 with the USB-C in. The
 hollow dome (1916 mm3, was 2053). Parts 1-3 on one plate with ironing on top surfaces:
 `stage2_mockup/hardware/print/housing_v6/housing_v6_parts1-3_PLA.3mf`.
 
+**11 Dec: pins between the cover and part 1.** All point straight down, the way the cover drops on:
+two 2.0 mm diamond-section pins on part 2's 45 deg front face (x = +-4.25 mm) go 2 mm into part 1's
+shoulder, and two small keys (0.8 x 0.8 mm, pointed) beside the USB-C opening (x = +-6.3 mm) go 1 mm
+into slots open at part 1's rear face. They stop the cover sliding back or sideways and hold it by a
+push fit (0.075 mm a side: `PIN_CL`). Diamond sections and pointed roofs: no supports, nothing
+floating. Added to the STLs with manifold3d; the same code is in the .scad (`pins()`, `pin_holes()`),
+not yet rendered in OpenSCAD.
+
 No supports. Bambu projects: `stage2_mockup/hardware/print/housing_v6/housing_v6_PLA.3mf` and
 `housing_v6_TPU.3mf`. Source: `butt_housing.scad` (`part = "part1"`, ...); `make_housing.sh`
 rebuilds the STLs and previews. `housing_sections.png`: section along the axis and two across.
