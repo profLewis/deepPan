@@ -58,7 +58,9 @@ PROCESSES = {
         "sparse_infill_density": "15%"})),
 }
 FILAMENTS = {
-    "PLA": dict(base="Bambu PLA Matte @BBL P1S 0.4 nozzle", name="deepPan PLA Matte", set={}),
+    # plain PLA: 65 C bed on the first layer, every plate type, so small parts stick (owner, 11 Dec)
+    "PLA": dict(base="Bambu PLA Matte @BBL P1S 0.4 nozzle", name="deepPan PLA Matte", set={
+        f"{p}_plate_temp_initial_layer": ["65"] for p in ("hot", "textured", "cool", "eng", "supertack")}),
     "TPU 95A": dict(base="Bambu TPU 95A @BBL X1C", name="deepPan TPU 95A", set={}),
     "ePLA-LW": dict(base="Bambu PLA Aero @BBL X1C", name="deepPan eSUN ePLA-LW", set={
         # foaming: more heat = more foam = less flow. 230 C / 0.65 is moderate foaming, so
