@@ -92,6 +92,7 @@ CAP_ID  = OD - 3.0;
 CAP_FIT = 0.1;                   // skirt over the spigot: radial clearance
 CAP_BEAD= 0.2;                   // snap bead, 45 deg both sides, into the spigot's groove
 CAP_GROOVE = [3.6, 2.0, 0.5];    // tether groove: centre depth from the rim, flat width, depth (45 deg sides)
+PLUG    = false;                 // USB-C dust plug off (11 Dec): it hit the cover with a cable plugged in
 TONGUE  = [8.1, 2.3];            // USB-C dust plug, PLA: slimmer than the socket's 8.34 x 2.56
 PLUG_IN = SPIG_L;                // enters the socket 1.5 mm; must reach the rim (= the bed when printed)
 STRAP   = [2.5, 0.8, 28.0];      // width, thickness, length (between the rings)
@@ -220,7 +221,7 @@ module cap_world() {
     rs = R_SPIG + CAP_FIT;
     rotate_extrude() polygon([[rs + 0.01, 0.75 - CAP_BEAD], [rs + 0.01, 0.75 + CAP_BEAD], [rs - CAP_BEAD, 0.75]]);
     // USB-C dust plug, from the cone's flat top to PLUG_IN into the socket
-    translate([0, USB_Y, SPIG_L - CAP_TOP_D - 0.1]) linear_extrude(PLUG_IN - (SPIG_L - CAP_TOP_D - 0.1)) offset(r = 0.3) offset(delta = -0.3) square([TONGUE[0], TONGUE[1]], center = true);
+    if (PLUG) translate([0, USB_Y, SPIG_L - CAP_TOP_D - 0.1]) linear_extrude(PLUG_IN - (SPIG_L - CAP_TOP_D - 0.1)) offset(r = 0.3) offset(delta = -0.3) square([TONGUE[0], TONGUE[1]], center = true);
 }
 
 // The cap's inside, printed rim down with no flat roof wider than CAP_TOP_R * 2: the skirt's

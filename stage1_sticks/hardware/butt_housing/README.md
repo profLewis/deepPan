@@ -11,6 +11,11 @@ sanded to 16.5 mm wide, an SS-12D00G3 slide switch, and a PLA end cap with a USB
 | 3 end cap with USB-C dust plug | PLA | rim down (same plate as 1 and 2) | 2.5 g |
 | 4 tether: housing ring + strap + cap ring | TPU 95A | flat | 9 min, 0.4 g |
 
+**11 Dec: USB-C dust plug removed from the cap** (`PLUG = false`). The tongue inside part 3 stood
+proud of the rim and stopped the cap going on over part 2 with the USB-C in. The cap is now a plain
+hollow dome (1916 mm3, was 2053). Parts 1-3 on one plate with ironing on top surfaces:
+`stage2_mockup/hardware/print/housing_v6/housing_v6_parts1-3_PLA.3mf`.
+
 No supports. Bambu projects: `stage2_mockup/hardware/print/housing_v6/housing_v6_PLA.3mf` and
 `housing_v6_TPU.3mf`. Source: `butt_housing.scad` (`part = "part1"`, ...); `make_housing.sh`
 rebuilds the STLs and previews. `housing_sections.png`: section along the axis and two across.
