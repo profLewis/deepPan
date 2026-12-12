@@ -22,11 +22,16 @@ take on and off, and too rounded; the push-fit pins didn't hold the cover. `hous
   where it meets the end face, so it prints end down), 5.9 mm long (was 14.5). Its face sits flat on
   the rear face and covers the USB-C; a loose skirt (0.15 mm, no snap: `CAP_FIT`) goes over the
   spigot. A pocket clears the switch knob, so it goes on one way only.
-- **Magnets:** 8 x 2 x 1 mm discs in 2.15 x 1.1 mm pockets, a drop of superglue each: 2 in part 1's
+- **Cap magnets:** 8 x 2 x 1 mm discs in 2.15 x 1.1 mm pockets, a drop of superglue each: 2 in part 1's
   rear face beside the switch (x = +-6, y = -2.5), 2 in the cover's above the USB-C (x = +-2.25,
   y = 5.95), 4 in the cap's face to match. **All housing magnets the same pole out, all cap magnets
-  the opposite pole out**, or they repel. There's no room for a 2 mm magnet at the 45 deg joint
-  (checked: walls under 0.4 mm), so the magnets only hold the cap.
+  the opposite pole out**, or they repel.
+- **Joint magnets (12 Dec, owner's idea):** one more pair across the 45 deg joint, on the centre line
+  (x = 0, z = 27.8), square to the face, between the two pins: it pulls the cover down onto part 1.
+  The cover is only ~2.7 mm thick there, so a small boss inside it (0.6 mm round the pocket, a 45 deg
+  chin down to the cover wall so it prints, 0.3 mm clear of the wire bore) backs its magnet. Both
+  pockets have >= 0.6 mm of plastic all round. Glue this pair so they attract each other (opposite
+  faces out). 10 magnets in all. Section: `housing_v7_joint_magnets.png`.
 - **Cover to part 1:** two 1.6 mm round pins on the cover's 45 deg face, square to it (x = +-3.75,
   z = 27.6), go 1.5 mm into part 1 (0.1 mm clearance: `SP_CL`). The cover goes on **diagonally,
   down and forward**, and can't then lift straight off. The cap's face stops it sliding back and
@@ -84,7 +89,7 @@ rebuilds the STLs and previews. `housing_sections.png`: section along the axis a
 3. Battery into the bore; epoxy the tenon into the bore mouth (the shoulder sits on the stick's end).
 4. Switch into its recess on the inside of the bulkhead (toggle through the slot); board onto the
    rails, USB-C into its opening (flush with the rear face).
-5. Magnets in (glue, poles as above). Cover on diagonally: down and forward, so its two front pins
+5. Magnets in (glue, poles as above; 10 in all). Cover on diagonally: down and forward, so its two front pins
    go into part 1's shoulder.
 6. Tether's small ring into the cap's groove, its big ring over the rear end into the housing's
    groove; cap on (knob pocket over the switch): the magnets pull it home. Grip tape over the lot,

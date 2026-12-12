@@ -89,6 +89,11 @@ SP_CL   = 0.1;                   // radial clearance in the socket: too loose or
 MAG     = [2.15, 1.1];           // pocket diameter, depth (1 mm magnet sits 0.1 below the face)
 MAG_P1  = [[-6.0, -2.5], [6.0, -2.5]];      // part 1's rear face, beside the switch
 MAG_P2  = [[-2.25, 5.95], [2.25, 5.95]];    // the cover's rear face, above the USB-C
+// one more pair across the 45 deg joint, on the centre line, square to the face: it pulls the
+// cover onto part 1. The cover is only ~2.7 mm thick there, so a boss inside it (MAG_BOSS of
+// plastic round the pocket, with a 45 deg chin down to the cover wall so it prints) backs it.
+JM_Z    = 27.8;
+MAG_BOSS= 0.6;
 
 // --- openings in the bulkhead ---
 USB_CUT = [9.2 + 0.25, 3.4 + 0.25];
@@ -194,6 +199,20 @@ module pins() {                  // on part 2
 module pin_holes() {             // in part 1
     for (s = [-1, 1]) sp_frame(s * SP_X) translate([0, 0, -0.05]) cylinder(d = SP_D + 2 * SP_CL, h = SP_L + 0.25, $fn = 48);
 }
+// frame on the 45 deg face at (0, JM_Z): z square into part 1
+module jm_frame() { translate([0, SPLIT + JM_Z - Z_CR1, JM_Z]) rotate([45, 0, 0]) children(); }
+module jm_pocket1() { jm_frame() translate([0, 0, -0.05]) cylinder(d = MAG[0], h = MAG[1] + 0.05, $fn = 48); }
+module jm_pocket2() { jm_frame() rotate([180, 0, 0]) translate([0, 0, -0.05]) cylinder(d = MAG[0], h = MAG[1] + 0.05, $fn = 48); }
+module jm_boss() {               // inside the cover, clear of the wire bore by 0.3
+    difference() {
+        intersection() {
+            outer_body();
+            hull() for (t = [[0, 0, 0], [0, 3.4, -3.4]]) translate(t)
+                jm_frame() rotate([180, 0, 0]) translate([0, 0, 0.02]) cylinder(r = MAG[0] / 2 + MAG_BOSS, h = MAG[1] + MAG_BOSS, $fn = 64);
+        }
+        translate([0, 0, 15]) cylinder(r = BORE / 2 + 0.3, h = 40, $fn = 64);
+    }
+}
 module mag_pockets(list) {       // open on the rear face (z = 0)
     for (p = list) translate([p[0], p[1], -0.05]) cylinder(d = MAG[0], h = MAG[1] + 0.05, $fn = 48);
 }
@@ -206,11 +225,15 @@ module part1() {
         cover_region();
         pin_holes();
         mag_pockets(MAG_P1);
+        jm_pocket1();
     }
 }
 
 module part2() {
+  difference() {
+   union() {
     pins();
+    jm_boss();
     difference() {
         intersection() { outer_body(); cover_region(); }
         interior();
@@ -231,7 +254,11 @@ module part2() {
             }
         }
     }
+   }
+   jm_pocket2();
+  }
 }
+
 
 // cap, in place: face on the rear face (z = 0), skirt over the spigot, flat end at z = -CAP_T
 module cap_world() {
