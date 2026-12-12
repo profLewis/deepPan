@@ -92,6 +92,23 @@ def local_slab(cs, h0, h1, t):
     return m.warp_batch(lambda V: f(V))
 
 
+R_SMOOTH = 236.0     # the scan stops at r = 238 (surface_cells.Surface fills past it with nearest values,
+                     # which is jagged); the bowl's underside holds the r = 236 height out to the wall
+
+
+def rim_y(surf, x, z):
+    """surf.y with the plan radius held at R_SMOOTH or less (same angle): smooth out to the wall."""
+    x, z = np.asarray(x, float), np.asarray(z, float)
+    r = np.hypot(x, z)
+    k = np.where(r > R_SMOOTH, R_SMOOTH / np.maximum(r, 1e-9), 1.0)
+    return surf.y(x * k, z * k)
+
+
+def underside(surf, Dfn):
+    """y(x, z) of the bowl's common underside (also the wall's ledge top, wall.py)."""
+    return lambda x, z: rim_y(surf, x, z) - Dfn(np.hypot(x, z))
+
+
 def bottom_depth(tiles, plans, seat):
     """D(r): how far below the playing surface the carrier's common underside runs, as a smooth
     function of plan radius. Every seat is at least CARRIER_MIN above it, so every glued joint
@@ -105,7 +122,7 @@ def bottom_depth(tiles, plans, seat):
     cells = plan_cells()
 
     def add(P):
-        depth = surf.y(P[:, 0], P[:, 2]) - P[:, 1]                 # seat below the surface, vertical
+        depth = rim_y(surf, P[:, 0], P[:, 2]) - P[:, 1]            # seat below the (smoothed) surface, vertical
         k = np.clip(np.searchsorted(rb, np.hypot(P[:, 0], P[:, 2])), 0, len(rb) - 1)
         np.maximum.at(dmax, k, depth)
 
@@ -196,7 +213,7 @@ def build(tiles, plans):
         print(f"  carrier: {what} ({now - _t0[0]:.0f} s)", flush=True)
         _t0[0] = now
     Dfn, surf = bottom_depth(tiles, plans, seat)
-    above_bottom = heightfield(lambda x, z: surf.y(x, z) - Dfn(np.hypot(x, z)), True)
+    above_bottom = heightfield(underside(surf, Dfn), True)
     below_surface = heightfield(lambda x, z: surf.y(x, z), False)
     keep_seat, keep_pad, holes, hole_col = {}, {}, {}, {}
     for p, t in tmap.items():
@@ -351,7 +368,7 @@ def build(tiles, plans):
             # disc into its pocket in the skin (the drum-trigger foam cone)
             tray = tray + local_slab(CrossSection.circle(r, 48).translate(tuple(L["pz"])), h0, h1, t)
         tpu[p] = tray
-    bottom = lambda x, z: surf.y(np.atleast_1d(x), np.atleast_1d(z))[0] - Dfn(np.hypot(x, z))
+    bottom = lambda x, z: underside(surf, Dfn)(np.atleast_1d(x), np.atleast_1d(z))[0]
     return tpu, carrier, holes, cells, (seat, bottom, Dfn)
 
 

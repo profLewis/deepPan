@@ -853,7 +853,7 @@ def build_carrier(tiles, plans, only):
         holes = {p: CrossSection(v) for p, v in d["holes"].items()}
         cells, seat = d["cells"], d["seat"]
         Dfn0, surf0 = CR.bottom_depth(tiles, plans, seat)
-        bottom = lambda x, z: surf0.y(np.atleast_1d(x), np.atleast_1d(z))[0] - Dfn0(np.hypot(x, z))
+        bottom = lambda x, z: CR.underside(surf0, Dfn0)(np.atleast_1d(x), np.atleast_1d(z))[0]
         seatinfo = (seat, bottom, Dfn0)
         print("carrier: reused the last run's bowl and TPU (--reuse-carrier)")
     else:
@@ -869,7 +869,7 @@ def build_carrier(tiles, plans, only):
     # cable guide loops on the bowl pieces' underside (cable_guides.py)
     import cable_guides as CG
     Dfn, surf_ = CR.bottom_depth(tiles, plans, seat)
-    under_ = lambda x, z: surf_.y(x, z) - Dfn(np.hypot(x, z))
+    under_ = CR.underside(surf_, Dfn)
     car = CG.add(car, tiles, plans, under_)
     # how the bowl pieces join (owner's choice, 5 Dec, option A): pins + splice plates + epoxy
     import bowl_joints as BJ

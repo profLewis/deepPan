@@ -106,7 +106,7 @@ def bowl_underside():
     plans = {t["pad"]: MT.plan_tile(t, sizes) for t in tiles}
     seat = {p: -(plans[p]["H"] + CR.TPU_T) for p in plans}
     Dfn, surf = CR.bottom_depth(tiles, plans, seat)
-    return lambda x, z: surf.y(x, z) - Dfn(np.hypot(x, z)), tiles
+    return CR.underside(surf, Dfn), tiles
 
 
 def screw_points(tiles):
@@ -140,7 +140,7 @@ def strap_bolt_ys():
 def strap_pad():
     """The wall thickened out to the rim lip round the strap, from the bottom edge to under the
     lip's top chamfer: vertical faces only, so the segment still prints upright."""
-    x0, y1 = WALL_IN + 0.5, 48.6
+    x0, y1 = WALL_IN + 0.5, 48.5   # 0.1 below the chamfer's foot (48.6): not edge to edge with the rim
     return Manifold.cube((RIM_OUT - x0, y1 - Y_BOT, STRAP_PAD_W)).translate((x0, Y_BOT, -STRAP_PAD_W / 2))
 
 
@@ -158,7 +158,9 @@ def build():
     # ledge: profile with its top at y = 0, then each vertex lifted onto the bowl's underside
     drop = WALL_IN + 0.3 - LEDGE_IN
     ledge = revolve([(LEDGE_IN, -LEDGE_T), (WALL_IN + 0.3, -LEDGE_T - drop), (WALL_IN + 0.3, 0.0), (LEDGE_IN, 0.0)])
-    ledge = ledge.refine_to_length(4.0).warp_batch(lambda V: np.c_[V[:, 0], V[:, 1] + under(V[:, 0], V[:, 2]), V[:, 2]])
+    # turned 0.25 deg first: refining splits each 1 deg step in two, and a vertex on a join plane
+    # (22.5 + 45 k deg) leaves the cut segment touching itself there (non-manifold in a slicer)
+    ledge = ledge.rotate((0.0, 0.25, 0.0)).refine_to_length(4.0).warp_batch(lambda V: np.c_[V[:, 0], V[:, 1] + under(V[:, 0], V[:, 2]), V[:, 2]])
     ring = shell + ledge
     # hanging straps: pad, closed slot for the plate, hook hole, foot bolt holes
     for th in HOOK_THETA:
