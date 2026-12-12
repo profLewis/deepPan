@@ -2,13 +2,13 @@
 
 A round housing on the butt end of a 12.7 mm tenor stick. The 500839 LiPo (4.8 x 7.6 x 38.8 mm)
 lives inside a 9.5 x 65 mm bore drilled in the wood; the housing holds a XIAO nRF52840 Sense
-sanded to 16.5 mm wide, an SS-12D00G3 slide switch, and a PLA end cap with a USB-C dust plug, tethered by a TPU strap.
+sanded to 16.5 mm wide, an SS-12D00G3 slide switch, and a flat PLA end cap held on by magnets, tethered by a TPU strap.
 
 | Part | Material | Print | Time, mass |
 | --- | --- | --- | --- |
 | 1 cradle + rear bulkhead + stepped tenon | PLA / PETG | standing on its rear face | 36 min, 4.0 g |
 | 2 top cover | PLA / PETG | standing on its rear edge | (same plate as 1) |
-| 3 end cap with USB-C dust plug | PLA | rim down (same plate as 1 and 2) | 2.5 g |
+| 3 end cap, magnetic (v7) | PLA | flat end down (same plate as 1 and 2) | 1.4 g |
 | 4 tether: housing ring + strap + cap ring | TPU 95A | flat | 9 min, 0.4 g |
 
 **11 Dec: USB-C dust plug removed from the cap** (`PLUG = false`). The tongue inside part 3 stood
@@ -16,13 +16,28 @@ proud of the rim and stopped the cap going on over part 2 with the USB-C in. The
 hollow dome (1916 mm3, was 2053). Parts 1-3 on one plate with ironing on top surfaces:
 `stage2_mockup/hardware/print/housing_v6/housing_v6_parts1-3_PLA.3mf`.
 
-**11 Dec: pins between the cover and part 1.** All point straight down, the way the cover drops on:
-two 2.0 mm diamond-section pins on part 2's 45 deg front face (x = +-4.25 mm) go 2 mm into part 1's
-shoulder, and two small keys (0.8 x 0.8 mm, pointed) beside the USB-C opening (x = +-6.3 mm) go 1 mm
-into slots open at part 1's rear face. They stop the cover sliding back or sideways and hold it by a
-push fit (0.075 mm a side: `PIN_CL`). Diamond sections and pointed roofs: no supports, nothing
-floating. Added to the STLs with manifold3d; the same code is in the .scad (`pins()`, `pin_holes()`),
-not yet rendered in OpenSCAD.
+**12 Dec: v7, magnetic flat cap; the cover hooks in at the front.** The snap cap was too tight to
+take on and off, and too rounded; the push-fit pins didn't hold the cover. `housing_v7_views.png`.
+- **Cap (part 3):** like the end of the drumstick: flat end, 2 mm rounded edge (45 deg chamfer
+  where it meets the end face, so it prints end down), 5.9 mm long (was 14.5). Its face sits flat on
+  the rear face and covers the USB-C; a loose skirt (0.15 mm, no snap: `CAP_FIT`) goes over the
+  spigot. A pocket clears the switch knob, so it goes on one way only.
+- **Magnets:** 8 x 2 x 1 mm discs in 2.15 x 1.1 mm pockets, a drop of superglue each: 2 in part 1's
+  rear face beside the switch (x = +-6, y = -2.5), 2 in the cover's above the USB-C (x = +-2.25,
+  y = 5.95), 4 in the cap's face to match. **All housing magnets the same pole out, all cap magnets
+  the opposite pole out**, or they repel. There's no room for a 2 mm magnet at the 45 deg joint
+  (checked: walls under 0.4 mm), so the magnets only hold the cap.
+- **Cover to part 1:** two 1.6 mm round pins on the cover's 45 deg face, square to it (x = +-3.75,
+  z = 27.6), go 1.5 mm into part 1 (0.1 mm clearance: `SP_CL`). The cover goes on **diagonally,
+  down and forward**, and can't then lift straight off. The cap's face stops it sliding back and
+  the skirt holds both halves at the rear: with the cap on, the cover is locked at both ends. The
+  11 Dec diamond pins and rear keys are gone.
+- **Tether (part 4):** the cap ring is 1.4 mm wide for the cap's 1.6 mm groove (was 1.8).
+- Checked: all parts watertight, no floating regions, no overhang past 45 deg (bar the magnet
+  pockets' 2.15 mm roofs), no overlaps, the cover's diagonal path clear. STLs built with
+  manifold3d; the same design is in the .scad (`pins()`, `pin_holes()`, `mag_pockets()`,
+  `cap_world()`), not yet rendered in OpenSCAD.
+- **Version B (1B/2B) has no magnet pockets yet**: the v7 cap only sits loose on it.
 
 No supports. Bambu projects: `stage2_mockup/hardware/print/housing_v6/housing_v6_PLA.3mf` and
 `housing_v6_TPU.3mf`. Source: `butt_housing.scad` (`part = "part1"`, ...); `make_housing.sh`
@@ -46,6 +61,7 @@ rebuilds the STLs and previews. `housing_sections.png`: section along the axis a
 - **USB-C plug tongue runs from the hollow's top to the rim**, so the cap prints rim down
   without support. It enters the socket 1.5 mm.
 - **Cap in PLA, tether in TPU (6 Dec, owner's call).** The cap is rigid; only the tether flexes.
+  (The cap details below are the 6 Dec snap cap, replaced by the v7 magnetic cap on 12 Dec.)
   - **Inside:** no flat roof. Straight-sided to 3 mm, then a 45 deg cone to a 6 mm top (cut to
     ~4 mm by the plug); the skirt's ledge is a 45 deg chamfer. Thinnest wall 1.0 mm (at the groove).
   - **Fit:** the skirt clicks over the spigot with a 0.2 mm 45 deg bead into the spigot's groove,
@@ -68,9 +84,11 @@ rebuilds the STLs and previews. `housing_sections.png`: section along the axis a
 3. Battery into the bore; epoxy the tenon into the bore mouth (the shoulder sits on the stick's end).
 4. Switch into its recess on the inside of the bulkhead (toggle through the slot); board onto the
    rails, USB-C into its opening (flush with the rear face).
-5. Cover on: front end under the shoulder lip, then drop it on.
+5. Magnets in (glue, poles as above). Cover on diagonally: down and forward, so its two front pins
+   go into part 1's shoulder.
 6. Tether's small ring into the cap's groove, its big ring over the rear end into the housing's
-   groove; click the cap onto the spigot; grip tape over the lot, starting over the big ring.
+   groove; cap on (knob pocket over the switch): the magnets pull it home. Grip tape over the lot,
+   starting over the big ring.
 
 Check fits on a test print before epoxying: snap and plug fits depend on the printer.
 
