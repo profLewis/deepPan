@@ -15,13 +15,15 @@ How to drill (a standard 10 mm jobber bit is ~133 mm long, a 3 mm one ~61 mm):
   3. Guide off: carry on to 65 mm in the bit's own straight hole. Tape at 65 mm.
 BITS: the battery (500839, ~9.0 mm diagonal) needs 10 mm, or 9.5; 9 is only a middle step.
 
-v8 (14 Dec): the bore is replaced by a SLIT. slit_jig.stl does the whole stick in one jig:
-  a 7 mm guide tube on the end (the tenon's hole, 16 mm deep: tape at 30 + 16 = 46 mm), then a
-  sleeve with two 5.5 mm cross guides through bosses (hole centres 15 and 55 mm from the stick's
-  end) and a 5.5 mm window through both walls between them. Drill the end hole (jig standing),
-  then each cross hole (jig lying on its two flat boss faces, drill press), then saw along both
-  window edges with a coping saw blade threaded through a cross hole, and pare/file to the edges.
-  The slit is parallel to the housing's board (glue the tenon in with the board flat to it).
+v9 (14 Dec): the bore is replaced by a SLIT. slit_jig.stl does the whole stick in one jig
+(positions match housing_v9.py):
+  a 5.5 mm guide tube on the end (the leads' hole, 9 mm deep: tape at 30 + 9 = 39 mm), then a
+  sleeve with two 5.5 mm cross guides through bosses (hole centres 8 and 48 mm from the stick's
+  end), a 5.5 mm window through both walls between them, and a 2.0 mm pin guide square to the
+  slit at 54 mm. Drill the end hole (jig standing); clamp the jig by the cross bosses' flats and
+  drill the pin hole; clamp it by the pin boss's flats and drill both cross holes; then saw along
+  both window edges with a coping saw blade threaded through a cross hole, and pare/file to them.
+  One 5.5 mm bit for the end hole and the slit, a 2 mm bit for the pin.
 Usage: python drill_guide.py   (writes the STLs next to this file)
 """
 import os
@@ -70,9 +72,11 @@ def jig(bore_d, bore_l):
 
 # v8 slit jig
 SLIT = 5.5            # cross bit and slit width (battery 4.8 thick + Kapton + slack)
-END_BIT = 7.0         # tenon hole
+END_BIT = 5.5         # the leads' hole (v9: no tenon)
 END_GUIDE = 30.0      # guide tube length, floor included
-X1, X2 = 15.0, 55.0   # cross-hole centres from the stick's end
+X1, X2 = 8.0, 48.0    # cross-hole centres from the stick's end
+PIN_Z, PIN_BIT = 54.0, 2.0   # pin hole, square to the slit (along y)
+PIN_BOSS = (12.0, 26.0, 10.0)
 SLIT_SLEEVE = 66.0
 BOSS = (28.0, 12.0, 12.0)   # boss across x (flat faces at +-14), y, z: the jig lies on two faces
 
@@ -86,6 +90,7 @@ def slit_jig():
             + cyl(tube_r, step + 0.01, z_end - step, OD / 2) + cyl(OD / 2, SLIT_SLEEVE, z_end))
     for zc in (X1, X2):
         body += Manifold.cube(BOSS, True).translate((0, 0, z_end + zc))
+    body += Manifold.cube(PIN_BOSS, True).translate((0, 0, z_end + PIN_Z))
     bore_d = END_BIT + BORE_PLUS
     bore = cyl(bore_d / 2 + EF, EF + 0.01, -0.01, bore_d / 2) + cyl(bore_d / 2, z_end + 0.2, 0)
     cavity = cyl(SLEEVE_ID / 2, SLIT_SLEEVE + 0.1, z_end)
@@ -99,8 +104,9 @@ def slit_jig():
                                     CrossSection.square((0.01, 0.01), True).translate((0, r * 1.414))])
     holes = [tear.extrude(40).rotate((90, 0, 90)).translate((-20, 0, z_end + zc)) for zc in (X1, X2)]
     window = Manifold.cube((40, SLIT, X2 - X1), True).translate((0, 0, z_end + (X1 + X2) / 2))
+    pin = cyl((PIN_BIT + BORE_PLUS) / 2, 40, -20).rotate((90, 0, 0)).translate((0, 0, z_end + PIN_Z))
     return (body - bore - cavity + Manifold.batch_boolean(ribs, 0) - mouth
-            - Manifold.batch_boolean(holes, 0) - window)
+            - Manifold.batch_boolean(holes, 0) - window - pin)
 
 
 def save(m, name):

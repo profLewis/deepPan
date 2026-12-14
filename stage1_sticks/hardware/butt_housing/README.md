@@ -1,4 +1,53 @@
+# Stick butt-end housing v9 (14 Dec 2026): short oval end piece + sleeve, pinned
+
+**Owner, 14 Dec:** make the end piece as short as the XIAO allows (it pokes out sideways anyway);
+the battery is slightly wider than the 12.7 mm stick, so a plastic sleeve integrated with the end
+piece covers it, fixed to the stick by a small pin. Source: `housing_v9.py` (imports the oval,
+cap, tether, magnets, bulkhead and switch from `housing_v8.py`; `python housing_v9.py` rebuilds).
+
+![v9 views](housing_v9_views.png)
+
+![v9 sections](housing_v9_sections.png)
+
+- **Oval end piece 23.2 mm long** (rear face to the stick's end; v8 31.4 + a 12 mm tenon): it stops
+  0.5 mm in front of the board. Then a 45 deg step down to the sleeve.
+- **Sleeve** 14.7 mm OD, 0.9 mm wall, 12.9 mm bore, 61 mm along the stick, tapered to a thin lip.
+  Inside it a pocket clears the battery where it stands proud of the stick: `BATT` (width,
+  thickness, length) at the top of `housing_v9.py`, **assumed 13.0 x 4.8 x 38.8: measure and edit**.
+  The sleeve keeps 0.65 mm of wall over a 13.0 mm battery.
+- **Split like the housing**, on the board's plane: part 1 = cradle + lower sleeve, part 2 = cover
+  + upper sleeve. The cover drops straight down (no 45 deg joint, cover pins or joint magnets).
+- **Fixing:** one 1.75 mm filament pin, square to the board, through both halves and the wood
+  6 mm past the slit (1.95 mm holes in the plastic, 2.0 mm in the wood), plus the cap's skirt at
+  the rear. No tenon, no glue: it comes apart.
+- **Stick** (from the end): 5.5 mm end hole 9 mm deep for the leads (they drop straight into the
+  space under the board); slit 5.5 mm, cross-hole centres 8 and 48 mm; pin hole 2 mm at 54 mm.
+  `slit_jig.stl` guides all of it with two bits, 5.5 and 2 mm (see `drill_guide.py`).
+- Overall 84.2 mm + the 4.5 mm cap. Checked: each part one watertight piece; no overlaps between
+  the halves, the cap, the stick or the battery. Not yet printed.
+
+| Part | File | Material | Print |
+| --- | --- | --- | --- |
+| 1 cradle + lower sleeve | `housing_v9_part1.stl` | PLA | standing on its rear face |
+| 2 cover + upper sleeve | `housing_v9_part2.stl` | PLA | standing on its rear face |
+| 3 magnetic cap | `housing_v9_part3.stl` | PLA | flat end down (as v8) |
+| 4 tether | `housing_v9_part4.stl` | TPU 95A | flat (as v8) |
+| stick jig | `slit_jig.stl` | PLA | standing on the guide tube |
+
+### Build (v9)
+1. Jig onto a fresh stick's end. End hole: 5.5 mm bit, tape at 39 mm from the tip.
+2. Clamp the jig by the cross bosses' flats: 2 mm pin hole through the pin boss.
+3. Clamp it by the pin boss's flats: 5.5 mm through both cross bosses.
+4. Coping saw blade through a cross hole, saw along both window edges; jig off, pare to the lines.
+5. Battery (Kapton) into the slit, leads out of the end hole; wire as v7.
+6. Magnets, switch, board into part 1; stick into part 1's sleeve, its end against the board's
+   front; cover on; 1.75 mm filament pin through (trim flush); tether, cap; grip tape.
+
+---
+
 # Stick butt-end housing v8 (14 Dec 2026): oval body, battery in a slit
+
+**Superseded by v9 above** (same day). Note `slit_jig.stl` now has the v9 positions.
 
 **Owner, 14 Dec:** the 9.5 mm axial bore (v6/v7) left the wood too thin. Instead, cut a slit
 across the stick's centre, lay the battery in it, and run its leads through a small end hole to

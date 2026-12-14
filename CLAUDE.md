@@ -65,6 +65,11 @@ The owner's brief is in `stage1_sticks/hardware/butt_housing/BRIEF.md` (verbatim
   leads through a 7 mm end hole into a 6.8 mm tenon. Housing body oval 18.6 x 15.0 (superellipse),
   magnetic cap kept. Source `butt_housing/housing_v8.py` (manifold3d; no OpenSCAD on this Mac);
   `slit_jig.stl` from `drill_guide.py` guides the end hole, both cross holes and the saw.
+- **v9 (14 Dec 2026), current:** oval end piece cut to 23.2 mm (stops just in front of the board),
+  no tenon; a split 14.7 mm sleeve runs on over the slit (the owner's battery is slightly wider
+  than the stick; `BATT` in `housing_v9.py` is assumed 13.0 x 4.8 x 38.8, to be measured), held
+  by one 1.75 mm filament pin through both halves and the wood, plus the cap. 5.5 mm end hole,
+  cross holes at 8/48 mm, pin at 54 mm; `slit_jig.stl` updated to match.
 - **Firmware brief:** BLE MIDI, `TenorStick-L` note 60 / `-R` note 62, accel +-16 g at 833 Hz, gyro off, 2.8 g trigger, 3.5 ms peak window -> velocity 20-127, 35 ms lockout, Note Off at 25 ms. Not written yet; gyro off conflicts with note-by-orientation (fine for a single-note trigger stick).
 
 ## Next steps
