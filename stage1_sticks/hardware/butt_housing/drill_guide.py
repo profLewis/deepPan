@@ -14,12 +14,20 @@ How to drill (a standard 10 mm jobber bit is ~133 mm long, a 3 mm one ~61 mm):
      bits, go 9 then 10, each through its own guide.
   3. Guide off: carry on to 65 mm in the bit's own straight hole. Tape at 65 mm.
 BITS: the battery (500839, ~9.0 mm diagonal) needs 10 mm, or 9.5; 9 is only a middle step.
+
+v8 (14 Dec): the bore is replaced by a SLIT. slit_jig.stl does the whole stick in one jig:
+  a 7 mm guide tube on the end (the tenon's hole, 16 mm deep: tape at 30 + 16 = 46 mm), then a
+  sleeve with two 5.5 mm cross guides through bosses (hole centres 15 and 55 mm from the stick's
+  end) and a 5.5 mm window through both walls between them. Drill the end hole (jig standing),
+  then each cross hole (jig lying on its two flat boss faces, drill press), then saw along both
+  window edges with a coping saw blade threaded through a cross hole, and pare/file to the edges.
+  The slit is parallel to the housing's board (glue the tenon in with the board flat to it).
 Usage: python drill_guide.py   (writes the STLs next to this file)
 """
 import os
 
 import trimesh
-from manifold3d import Manifold
+from manifold3d import CrossSection, Manifold
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FN = 96
@@ -60,6 +68,41 @@ def jig(bore_d, bore_l):
     return body - bore - cavity + Manifold.batch_boolean(ribs, 0) - mouth
 
 
+# v8 slit jig
+SLIT = 5.5            # cross bit and slit width (battery 4.8 thick + Kapton + slack)
+END_BIT = 7.0         # tenon hole
+END_GUIDE = 30.0      # guide tube length, floor included
+X1, X2 = 15.0, 55.0   # cross-hole centres from the stick's end
+SLIT_SLEEVE = 66.0
+BOSS = (28.0, 12.0, 12.0)   # boss across x (flat faces at +-14), y, z: the jig lies on two faces
+
+
+def slit_jig():
+    tube_r = TUBE_OD / 2
+    step = tube_r - OD / 2
+    z_end = END_GUIDE                                            # the stick's end face
+    H = z_end + SLIT_SLEEVE
+    body = (cyl(tube_r - EF, EF, 0, tube_r) + cyl(tube_r, z_end - step - EF, EF)
+            + cyl(tube_r, step + 0.01, z_end - step, OD / 2) + cyl(OD / 2, SLIT_SLEEVE, z_end))
+    for zc in (X1, X2):
+        body += Manifold.cube(BOSS, True).translate((0, 0, z_end + zc))
+    bore_d = END_BIT + BORE_PLUS
+    bore = cyl(bore_d / 2 + EF, EF + 0.01, -0.01, bore_d / 2) + cyl(bore_d / 2, z_end + 0.2, 0)
+    cavity = cyl(SLEEVE_ID / 2, SLIT_SLEEVE + 0.1, z_end)
+    ribs = [Manifold.cube((SLEEVE_ID / 2 - RIB_R + 0.2, RIB_W, SLIT_SLEEVE), True)
+            .translate(((RIB_R + SLEEVE_ID / 2 + 0.2) / 2, 0, z_end + SLIT_SLEEVE / 2)).rotate((0, 0, 45.0 + 90.0 * k))
+            for k in range(4)]                                   # on the diagonals, clear of the window
+    mouth = cyl(RIB_R, LEAD + 0.01, H - LEAD, RIB_R + LEAD + 0.6)
+    # cross holes along x, teardrop (point up: the jig prints standing), and the window between them
+    r = (SLIT + BORE_PLUS) / 2
+    tear = CrossSection.batch_hull([CrossSection.circle(r, FN),
+                                    CrossSection.square((0.01, 0.01), True).translate((0, r * 1.414))])
+    holes = [tear.extrude(40).rotate((90, 0, 90)).translate((-20, 0, z_end + zc)) for zc in (X1, X2)]
+    window = Manifold.cube((40, SLIT, X2 - X1), True).translate((0, 0, z_end + (X1 + X2) / 2))
+    return (body - bore - cavity + Manifold.batch_boolean(ribs, 0) - mouth
+            - Manifold.batch_boolean(holes, 0) - window)
+
+
 def save(m, name):
     mesh = m.to_mesh()
     trimesh.Trimesh(mesh.vert_properties[:, :3], mesh.tri_verts).export(os.path.join(HERE, name))
@@ -71,4 +114,5 @@ if __name__ == "__main__":
     save(jig(PILOT, PILOT_L), "drill_pilot.stl")
     for bit in BITS:
         save(jig(bit + BORE_PLUS, GUIDE_L), f"drill_guide_{bit:g}.stl")
+    save(slit_jig(), "slit_jig.stl")
     print(f"tape: pilot at {PILOT_L + 20:.0f} mm; big bit at {GUIDE_L + 30:.0f} mm (with the guide), then 65 mm (without)")

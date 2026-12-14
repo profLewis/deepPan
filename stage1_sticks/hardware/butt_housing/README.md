@@ -1,3 +1,60 @@
+# Stick butt-end housing v8 (14 Dec 2026): oval body, battery in a slit
+
+**Owner, 14 Dec:** the 9.5 mm axial bore (v6/v7) left the wood too thin. Instead, cut a slit
+across the stick's centre, lay the battery in it, and run its leads through a small end hole to
+the housing. The housing stays as v7 (cradle, cover, magnetic flat cap, TPU tether), but with a
+7 mm tenon and a flatter, oval body. Source: `housing_v8.py` (manifold3d; `python housing_v8.py`
+rebuilds the four STLs and `housing_v8_sections.png`). The .scad below is still v7.
+
+![v8 views](housing_v8_views.png)
+
+![v8 sections](housing_v8_sections.png)
+
+- **Body:** 18.6 (across the board) x 15.0 mm, centre 0.2 mm above the axis (v7: 18.6 round). It is
+  a superellipse (exponent 2.5), squarer than an ellipse: a true ellipse that flat left only
+  0.3-0.4 mm of plastic round the cover's magnets. `A`, `B`, `YC`, `N` at the top of the script.
+- **Tenon** 6.8 x 12 mm for a **7.0 mm** hole (0.1 mm a side for epoxy), wire bore 3.5 mm.
+- **Switch** raised to just under the board (`SW_Y` -3.05, was -4.7) for the flatter bottom.
+- **Magnets** (2 x 1 mm, 10 in all, poles as v7): part 1 at (+-6.1, -2.6), cover at (+-6.4, 2.5)
+  beside the USB-C, 4 in the cap to match; >= 0.6 mm of plastic round each. Cover pins and the
+  joint magnet moved 1.1 mm back (z 26.5 / 26.7), where the oval cover is thicker.
+- Tether and cap grooves have 45 deg sides; tether rings are oval (TPU stretches over).
+- Checked: each part one watertight piece, no overlaps between parts, sections through the pins
+  and joint magnet. Not yet printed.
+
+| Part | File | Material | Print |
+| --- | --- | --- | --- |
+| 1 cradle + tenon | `housing_v8_part1.stl` | PLA | standing on its rear face |
+| 2 cover | `housing_v8_part2.stl` | PLA | standing on its rear face |
+| 3 magnetic cap | `housing_v8_part3.stl` | PLA | flat end down |
+| 4 tether | `housing_v8_part4.stl` | TPU 95A | flat |
+| stick jig | `slit_jig.stl` | PLA | standing on the guide tube, no supports |
+
+### The slit
+
+Through the stick across its width, **parallel to the board**, so its open edges face sideways
+when you play (the stroke bends the stick in the board's normal direction). That keeps 89 % of
+the wood's bending stiffness; turned 90 deg it would keep 36 %. 5.5 mm wide (battery 4.8 mm +
+Kapton + slack), cross-hole centres 15 and 55 mm from the stick's end (45.5 mm overall), so
+3.6 mm of wood above and below the battery, 2.85 mm round the 7 mm end hole. The end hole goes
+16 mm deep and opens into the first cross hole: the leads run straight from the battery's end
+into the tenon.
+
+![slit jig](slit_jig.png)
+
+### Build (v8)
+
+1. Print `slit_jig.stl`; push it onto a fresh stick's butt end (4 crush ribs) until it stops.
+2. **End hole:** 7 mm bit through the guide tube, 16 mm into the wood: tape at 46 mm from the tip.
+3. **Cross holes:** lay the jig on its two flat boss faces on the drill press; 5.5 mm bit through
+   each boss, right through the stick.
+4. **Slit:** thread a coping saw blade through a cross hole and saw along each window edge;
+   jig off, pare and file to the lines.
+5. Battery (one wrap of Kapton) into the slit, leads toward the butt and out of the end hole,
+   through the tenon's bore; wire as v7 (red -> switch centre, outer pin -> BAT+, black -> BAT-).
+6. Epoxy the tenon into the 7 mm hole, **board parallel to the slit**. Magnets in, board, cover
+   (diagonally, down and forward), tether, cap, as v7. Grip tape over the slit's open edges.
+
 # Stick butt-end housing v6 (owner's 3-part spec, 6 Dec 2026)
 
 A round housing on the butt end of a 12.7 mm tenor stick. The 500839 LiPo (4.8 x 7.6 x 38.8 mm)

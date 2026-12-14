@@ -60,6 +60,11 @@ The owner's brief is in `stage1_sticks/hardware/butt_housing/BRIEF.md` (verbatim
 - **XIAO Sense sanded to 16.5 x 21.0 mm** (castellated edge pads gone, edges sealed with Kapton); BAT+/BAT- underside pads only.
 - **Switch:** SS-12D00G3, battery red -> centre pin, outer pin -> BAT+; must be ON to charge. Leave P0.13 (HICHG) alone: 50 mA charge = 0.5C.
 - **Housing:** 3 parts (cradle + tenon, cover, tethered TPU cap) in `stage1_sticks/hardware/butt_housing/` (v6). Built at 18.6 OD, not the brief's 16.5 (a 16.5 board doesn't fit in 16.5).
+- **v8 (14 Dec 2026), current:** the axial bore left the wood too thin, so the battery now lies in
+  a 5.5 mm **slit** across the stick (parallel to the board: 89 % of the bending stiffness kept),
+  leads through a 7 mm end hole into a 6.8 mm tenon. Housing body oval 18.6 x 15.0 (superellipse),
+  magnetic cap kept. Source `butt_housing/housing_v8.py` (manifold3d; no OpenSCAD on this Mac);
+  `slit_jig.stl` from `drill_guide.py` guides the end hole, both cross holes and the saw.
 - **Firmware brief:** BLE MIDI, `TenorStick-L` note 60 / `-R` note 62, accel +-16 g at 833 Hz, gyro off, 2.8 g trigger, 3.5 ms peak window -> velocity 20-127, 35 ms lockout, Note Off at 25 ms. Not written yet; gyro off conflicts with note-by-orientation (fine for a single-note trigger stick).
 
 ## Next steps
