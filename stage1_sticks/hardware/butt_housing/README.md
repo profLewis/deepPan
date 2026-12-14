@@ -1,3 +1,59 @@
+# Stick handle v10 (14 Dec 2026): oval handle over board and battery, half-lapped stick, banded cover
+
+**Owner, 14 Dec:** rather than a slit, cut half the stick away for the battery (as version B);
+run the oval shape on to the end of the battery compartment as a handle (taped over); battery
+and board firmly held; a few pins into the wood; close the upper shell to the lower firmly with
+suitable parts, not pins. Source `housing_v10.py` (oval, cap, tether, magnets, bulkhead, switch
+imported from `housing_v8.py`); tools `lap_tools.py`.
+
+![v10 views](housing_v10_views.png)
+
+![v10 sections](housing_v10_sections.png)
+
+- **Handle:** oval 18.6 x 15.0 from the rear face to 3 mm past the battery (69 mm), then a collar
+  tapering onto the round stick; 77.0 mm overall + the 4.5 mm cap.
+- **Stick:** half-lapped to a flat 0.5 mm below its axis (6.85 mm of the 12.7 cut away), 40.3 mm
+  long. Its end face sits 3 mm in front of the board: a wire chamber where the leads drop from the
+  battery's end to the switch and BAT pads under the board. It goes into part 1 through the
+  collar from the front; the flat stops it turning.
+- **Stick to part 1:** 2 pins of 1.75 mm filament (6.8 mm long), up through part 1's floor and the
+  wood to the flat, 6.0 and 34.3 mm from the stick's end. The battery sits over them.
+- **Battery firmly held:** bay = battery + 0.2 mm a side, 1 mm at the front, 0.4 mm over it for a
+  strip of foam tape so the cover presses it down. `BATT` **assumed 13.0 x 4.8 x 38.8: measure
+  and edit** (everything follows from it). **Board:** on part 1's ledges, the cover's split face
+  on its top edges, USB-C in its opening.
+- **Cover to part 1:** (1) its front goes under a 45 deg lip on the collar: it goes on
+  diagonally, forward and down, and can't lift there; (2) two TPU bands (part 5) in 0.25 mm
+  grooves round the battery section, 0.4 mm undersize so they clamp; (3) the cap's skirt at the
+  rear. No pins. Screws were looked at: with a 13 mm battery there's only 2.4 mm of plastic
+  beside the bay, too little for an M2. (A narrower battery would leave room.)
+- Checked: each part one watertight piece; no overlaps between the parts, stick, battery and
+  board; the cover's diagonal path is clear; lifted 0.3 mm it hits the lip. Thinnest plastic
+  0.85 mm under the stick (0.6 under a band groove), 2.35 mm beside the bay. Not yet printed.
+
+| Part | File | Material | Print |
+| --- | --- | --- | --- |
+| 1 cradle, lower shell, collar | `housing_v10_part1.stl` | PLA | standing on its rear face |
+| 2 cover | `housing_v10_part2.stl` | PLA | standing on its rear face |
+| 3 magnetic cap | `housing_v10_part3.stl` | PLA | flat end down |
+| 4 tether | `housing_v10_part4.stl` | TPU 95A | flat |
+| 5 two bands | `housing_v10_part5_bands.stl` | TPU 95A | flat |
+| lap jig | `lap_jig.stl` | PLA | on its base |
+| pin guide | `pin_guide.stl` | PLA | top face down |
+
+### Build (v10)
+1. Stick in `lap_jig`, end against the stop. Saw the shoulder down along the fence to the jig's
+   top, saw the half off, sand flush with the jig's top.
+2. `pin_guide` on the flat, front end against the shoulder: drill the two 2 mm holes right
+   through the wood.
+3. Magnets (as v8) and switch into part 1; stick in through the collar from the front, holes
+   over part 1's; filament pins up from below to the flat, trimmed flush outside.
+4. Wire (as v7); board onto its ledges; battery (foam strip on top) onto the flat.
+5. Cover on diagonally, forward and down under the collar's lip; bands into their grooves;
+   tether, cap. Grip tape over the lot.
+
+---
+
 # Stick butt-end housing v9 (14 Dec 2026): short oval end piece + sleeve, pinned
 
 **Owner, 14 Dec:** make the end piece as short as the XIAO allows (it pokes out sideways anyway);

@@ -70,6 +70,12 @@ The owner's brief is in `stage1_sticks/hardware/butt_housing/BRIEF.md` (verbatim
   than the stick; `BATT` in `housing_v9.py` is assumed 13.0 x 4.8 x 38.8, to be measured), held
   by one 1.75 mm filament pin through both halves and the wood, plus the cap. 5.5 mm end hole,
   cross holes at 8/48 mm, pin at 54 mm; `slit_jig.stl` updated to match.
+- **v10 (14 Dec 2026), current (supersedes v8/v9):** stick HALF-LAPPED (as version B) to 0.5 mm
+  below its axis for the battery; the oval (18.6 x 15.0) runs from the rear face over board and
+  battery as the handle, then a collar onto the stick. Stick pinned to part 1 with 2 filament
+  pins; cover held by a 45 deg lip on the collar (goes on forward-and-down), 2 TPU bands in
+  grooves, and the cap. Battery size `BATT` still assumed (13.0 x 4.8 x 38.8): owner to measure.
+  `housing_v10.py`; tools `lap_tools.py` (lap jig, pin guide).
 - **Firmware brief:** BLE MIDI, `TenorStick-L` note 60 / `-R` note 62, accel +-16 g at 833 Hz, gyro off, 2.8 g trigger, 3.5 ms peak window -> velocity 20-127, 35 ms lockout, Note Off at 25 ms. Not written yet; gyro off conflicts with note-by-orientation (fine for a single-note trigger stick).
 
 ## Next steps

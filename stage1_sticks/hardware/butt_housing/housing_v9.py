@@ -114,7 +114,7 @@ def pin():
 
 
 # ---------------------------------------------------------------- output
-def draw(parts, zs, fname):
+def draw(parts, zs, fname, tag="v9"):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -130,7 +130,7 @@ def draw(parts, zs, fname):
 
     fig = plt.figure(figsize=(15, 9))
     for row, (plane, label) in enumerate((((0, 90, 0), "x = 0: board and slit edge on"),
-                                          (None, "y = 0: looking down on the board and the slit"))):
+                                          (None, "y = 0: looking down on the board"))):
         ax = fig.add_axes([0.04, 0.69 - row * 0.29, 0.92, 0.27])
         for _, m, col in parts:
             if plane:                       # x = 0: polygons come out in (z, y)
@@ -141,7 +141,7 @@ def draw(parts, zs, fname):
         for z in zs:
             ax.axvline(z, color="r", lw=0.6, ls="--")
         ax.set_xlim(-6, Z_ST + 82); ax.set_ylim(-11, 11); ax.set_aspect("equal")
-        ax.set_title(f"v9 section on {label}", fontsize=10)
+        ax.set_title(f"{tag} section on {label}", fontsize=10)
     ax.legend([plt.Rectangle((0, 0), 1, 1, fc=c) for _, _, c in parts], [n for n, _, _ in parts],
               loc="lower right", fontsize=8, ncol=4)
     for i, z in enumerate(zs):
