@@ -127,6 +127,9 @@ BATCHES = {
                                       ("../../stage1_sticks/hardware/butt_housing/housing_v12_part3.stl", "v12 part 3 cap")]),
         ("TPU", "TPU", "TPU 95A", [("../../stage1_sticks/hardware/butt_housing/housing_v12_part4.stl", "v12 part 4 TPU tether")]),
     ],
+    "pins_v12": [      # stage 1: printed 3 mm cross pins for handle v12, lying down (layers along the pin)
+        ("PLA", "PLA handle", "PLA", [("../../stage1_sticks/hardware/butt_housing/pins_v12.stl", "v12 pins")]),
+    ],
     "skin_test": [     # skin I3 again, fine layers + ironing, to compare with the first one
         ("PLA", "PLA skin", "PLA", [("print/tiles/skins/skin_I3.3mf", "skin I3 fine")]),
     ],
