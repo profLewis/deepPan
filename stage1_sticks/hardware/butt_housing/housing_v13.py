@@ -123,7 +123,7 @@ def key_notch():
     return box(-KEY_W / 2, KEY_W / 2, yb - 2, yb + KEY_H, -1, v8.SPIG_L + 0.05)
 
 
-TEXT = [("\u00a9 2026", 5.0), ("Timbaloo", 2.4), ("Ltd", -0.1)]   # line, centre y (x size / 2)
+TEXT = [("\u00a9 2027", 5.0), ("Timbaloo", 2.4), ("Ltd", -0.1)]   # line, centre y (x size / 2)
 TEXT_SIZE, TEXT_DEPTH = 1.8, 0.3
 
 
