@@ -58,9 +58,11 @@ PROCESSES = {
         "sparse_infill_density": "15%"})),
 }
 FILAMENTS = {
-    # plain PLA: Generic PLA, 65 C bed on every plate type, so small parts stick (owner, 11 Dec)
+    # plain PLA: Generic PLA, bed 65 C for the first layer so small parts stick (owner, 11 Dec),
+    # 55 C for the other layers (owner, 15 Dec), on every plate type
     "PLA": dict(base="Generic PLA", name="deepPan Generic PLA", set={
-        f"{p}_plate_temp{s}": ["65"] for p in ("hot", "textured", "cool", "eng", "supertack", "effect") for s in ("", "_initial_layer")}),
+        f"{p}_plate_temp{s}": [t] for p in ("hot", "textured", "cool", "eng", "supertack", "effect")
+        for s, t in (("_initial_layer", "65"), ("", "55"))}),
     "TPU 95A": dict(base="Bambu TPU 95A @BBL X1C", name="deepPan TPU 95A", set={}),
     "ePLA-LW": dict(base="Bambu PLA Aero @BBL X1C", name="deepPan eSUN ePLA-LW", set={
         # foaming: more heat = more foam = less flow. 230 C / 0.65 is moderate foaming, so
