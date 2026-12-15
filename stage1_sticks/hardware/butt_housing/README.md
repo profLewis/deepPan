@@ -1,3 +1,56 @@
+# Stick handle v11 (15 Dec 2026): v10's oval handle, held by two 3 mm metal cross pins
+
+**Owner, 15 Dec:** not keen on the TPU bands; a pin into the wood at the front; the small
+printed pins (v7) didn't print well. Source `housing_v11.py`; tools `lap_tools.py`.
+
+**Why cross pins:** a pin square to the joint (straight down through the cover) can't stop the
+cover lifting: it lifts along the pin, held only by friction (why the v7 pins never held). Both
+pins here run **across** the handle, parallel to the joint, through plastic and wood, so lifting
+would have to shear them.
+
+![v11 views](housing_v11_views.png)
+
+![v11 sections](housing_v11_sections.png)
+
+- **Rear pin:** 3 mm, 17.7 mm long, across part 1's side walls and the half-lapped wood under the
+  battery (6.5 mm from the stick's end, 3.0 mm below the axis). Fixes part 1 to the stick.
+- **Front pin:** 3 mm, 18.5 mm long, across the cover and the full-round stick (43.3 mm from the
+  stick's end, 1.5 mm above the axis). The cover has a lug each side reaching down past the joint
+  there (8 mm long, to 1.5 mm below the axis), so the pin has plastic all round. Fixes the cover
+  to the stick.
+- **Rear end:** the cap's skirt clamps both halves, as before.
+- Each pin bears in 2.8-3.4 mm of plastic each side; 1.0 mm of wood between the rear pin and the
+  flat, 3.35 mm over the front pin. Holes 3.1 mm in the plastic, 3.0 mm in the wood.
+- **Pins:** 3 mm steel dowel pins (e.g. 3 x 18) or 3 mm rod cut flush; an M3 bolt + nyloc nut works
+  too. Push them out with a punch to open it. No printed pins, no bands, no glue.
+- The cover now covers the collar's top and drops straight down (checked clear over 10 mm); the
+  collar's oval is 6 mm (was 3). Battery bay, wire chamber, board, cap, tether, magnets: as v10.
+  80.0 mm overall + the 4.5 mm cap. `BATT` still assumed 13.0 x 4.8 x 38.8: measure and edit.
+- Checked: each part one watertight piece; no overlaps between the parts, stick, battery and board.
+  Not yet printed.
+
+| Part | File | Material | Print |
+| --- | --- | --- | --- |
+| 1 cradle, lower shell | `housing_v11_part1.stl` | PLA | standing on its rear face |
+| 2 cover with lugs | `housing_v11_part2.stl` | PLA | standing on its rear face |
+| 3 magnetic cap | `housing_v11_part3.stl` | PLA | flat end down |
+| 4 tether | `housing_v11_part4.stl` | TPU 95A | flat |
+| lap jig | `lap_jig.stl` | PLA | on its base |
+
+### Build (v11)
+1. Stick in `lap_jig`, end against the stop. Saw the shoulder down along the fence to the jig's
+   top, saw the half off, sand flush with the jig's top.
+2. Jig on its side on the drill press: 3 mm bit through both cross guides, right through the stick.
+3. Magnets (as v8) and switch into part 1; stick into part 1; **rear pin** through part 1 and
+   the stick.
+4. Wire (as v7); board onto its ledges; battery (foam strip on top) onto the flat.
+5. Cover straight down, lugs beside the stick; **front pin** through the lugs and the stick.
+   Tether, cap. Grip tape over the lot.
+
+---
+
+# v10 (superseded by v11): same handle, TPU bands
+
 # Stick handle v10 (14 Dec 2026): oval handle over board and battery, half-lapped stick, banded cover
 
 **Owner, 14 Dec:** rather than a slit, cut half the stick away for the battery (as version B);
@@ -38,8 +91,8 @@ imported from `housing_v8.py`); tools `lap_tools.py`.
 | 3 magnetic cap | `housing_v10_part3.stl` | PLA | flat end down |
 | 4 tether | `housing_v10_part4.stl` | TPU 95A | flat |
 | 5 two bands | `housing_v10_part5_bands.stl` | TPU 95A | flat |
-| lap jig | `lap_jig.stl` | PLA | on its base |
-| pin guide | `pin_guide.stl` | PLA | top face down |
+| lap jig | `lap_jig.stl` (now with v11 guides) | PLA | on its base |
+| pin guide | (removed in v11) | | |
 
 ### Build (v10)
 1. Stick in `lap_jig`, end against the stop. Saw the shoulder down along the fence to the jig's

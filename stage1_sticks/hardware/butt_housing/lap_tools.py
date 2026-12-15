@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Tools for v10's half-lapped stick (positions from housing_v10.py).
+"""Tools for the half-lapped stick (positions from housing_v11.py).
 
   lap_jig.stl    a cradle for the stick's butt end. Its top face is at the flat's height (0.5 mm
                  below the stick's axis) for the half-lap's length: saw the shoulder down along
                  the fence, saw off the half, then sand flush with the jig's top (a sanding block
                  riding on it). Prints on its base.
-  pin_guide.stl  a saddle that sits on the cut flat, its front end against the shoulder, skirts
-                 hugging the stick: drill the two 2 mm pin holes right through the wood.
-                 Prints top face down.
+                 v11: two 3 mm teardrop guides across the jig for the cross pins' holes: lay the
+                 jig on its side (flat side faces) on the drill press and drill right through.
+  (pin_guide.stl, for v10's vertical filament pins, is no longer made.)
 Usage: python lap_tools.py
 """
 import os
 
-from manifold3d import Manifold
+from manifold3d import CrossSection, Manifold
 
-import housing_v10 as h
+import housing_v11 as h
 from housing_v8 import box, save
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -25,7 +25,7 @@ W = 15.0                      # jig half-width
 BASE = -6.35 - 8.0            # jig underside
 FENCE = 20.0                  # length of the fence part past the shoulder
 STOP = 5.0                    # end stop
-PIN_BIT = 2.0 + 0.2
+XBIT = 3.0 + 0.2                  # cross guides (horizontal holes print a little small)
 
 
 def channel(z0, z1, r=R):
@@ -37,21 +37,15 @@ def lap_jig():
     high = box(-W, W, BASE, 6.35 + 2.0, LAP, LAP + FENCE)                   # fence: its face at the shoulder
     body = low + high
     cut = channel(0, LAP + FENCE + 1) + box(-R, R, 0, 20, LAP, LAP + FENCE + 1)   # stick drops in
-    return body - cut
-
-
-def pin_guide():
-    top = FLAT + 8.0
-    block = box(-9, 9, FLAT, top, 0, LAP)
-    skirts = box(-9, 9, -4.0, FLAT + 0.01, 0, LAP) - channel(-1, LAP + 1, 6.45)
-    holes = Manifold.batch_boolean([Manifold.cylinder(30, PIN_BIT / 2, PIN_BIT / 2, 48).rotate((-90, 0, 0))
-                                    .translate((0, -10, s)) for s in h.PIN_S], 0)
-    g = block + skirts - holes
-    return g.rotate((-90, 0, 0)).translate((0, 0, top))         # top face on the bed
+    r = XBIT / 2
+    tear = CrossSection.batch_hull([CrossSection.circle(r, 48),
+                                    CrossSection.square((0.01, 0.01), True).translate((0, r * 1.414))])
+    guides = [tear.extrude(40).rotate((90, 0, 90)).rotate((-90, 0, 0)).translate((-20, y, zp - h.Z_ST))
+              for zp, y in (h.REAR_PIN, h.FRONT_PIN)]
+    return body - cut - Manifold.batch_boolean(guides, 0)
 
 
 if __name__ == "__main__":
     save(lap_jig().rotate((90, 0, 0)).translate((0, 0, -BASE)), "lap_jig.stl")     # base on the bed
-    save(pin_guide(), "pin_guide.stl")
     print(f"half-lap {LAP:.1f} mm long, flat {-FLAT:.1f} mm below the axis (6.85 mm of 12.7 cut away); "
-          f"pin holes {h.PIN_S[0]:.1f} and {h.PIN_S[1]:.1f} mm from the stick's end")
+          f"cross-pin holes {h.REAR_PIN[0] - h.Z_ST:.1f} mm (y {h.REAR_PIN[1]}) and {h.FRONT_PIN[0] - h.Z_ST:.1f} mm (y {h.FRONT_PIN[1]}) from the stick's end")

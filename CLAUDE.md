@@ -76,6 +76,11 @@ The owner's brief is in `stage1_sticks/hardware/butt_housing/BRIEF.md` (verbatim
   pins; cover held by a 45 deg lip on the collar (goes on forward-and-down), 2 TPU bands in
   grooves, and the cap. Battery size `BATT` still assumed (13.0 x 4.8 x 38.8): owner to measure.
   `housing_v10.py`; tools `lap_tools.py` (lap jig, pin guide).
+- **v11 (15 Dec 2026), current:** as v10 but no TPU bands or vertical pins (owner disliked the bands;
+  small printed pins print badly). Two 3 mm METAL CROSS PINS run across the handle (parallel to
+  the joint, so lifting shears them): rear through part 1 + the half-lapped wood, front through
+  lugs on the cover + the round stick; cap skirt at the rear. Lap jig guides both holes.
+  `housing_v11.py`. `BATT` still assumed (13.0 x 4.8 x 38.8): owner to measure.
 - **Firmware brief:** BLE MIDI, `TenorStick-L` note 60 / `-R` note 62, accel +-16 g at 833 Hz, gyro off, 2.8 g trigger, 3.5 ms peak window -> velocity 20-127, 35 ms lockout, Note Off at 25 ms. Not written yet; gyro off conflicts with note-by-orientation (fine for a single-note trigger stick).
 
 ## Next steps

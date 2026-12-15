@@ -129,7 +129,7 @@ def draw(parts, zs, fname, tag="v9"):
         ax.add_patch(PathPatch(Path(verts, codes), fc=col, ec="k", lw=0.4, alpha=0.9))
 
     fig = plt.figure(figsize=(15, 9))
-    for row, (plane, label) in enumerate((((0, 90, 0), "x = 0: board and slit edge on"),
+    for row, (plane, label) in enumerate((((0, 90, 0), "x = 0: board and stick edge on"),
                                           (None, "y = 0: looking down on the board"))):
         ax = fig.add_axes([0.04, 0.69 - row * 0.29, 0.92, 0.27])
         for _, m, col in parts:
