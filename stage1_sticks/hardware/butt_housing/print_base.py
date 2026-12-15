@@ -7,7 +7,7 @@ spigot the cap slides over. Instead the part's real face is lifted off the bed:
     ribs   thin ribs on the raft, ending one layer (0.12 mm) below the part: the part's first layer
            bridges onto them, as on a slicer's breakaway support, and lifts off cleanly
     posts  a few small round posts with domed tops; only the top of each dome is fused into the part
-           (a spot ~0.8 mm across), so the nozzle can't knock it off; snap them off, sand the nubs
+           (a spot ~0.7 mm across), so the nozzle can't knock it off; snap them off, sand the nubs
 
 Heights line up with Bambu's 0.12 mm process (0.2 mm first layer, then 0.12 mm): each solid ends
 0.02 mm inside a layer boundary, so the gap is exactly one empty layer.
@@ -22,9 +22,9 @@ RIB_TOP = RAFT_TOP + RIB_LAYERS * LH
 LIFT = RIB_TOP + LH + 0.02         # the part's real face: one empty layer above the ribs
 RAFT_MARGIN = 4.0                  # raft beyond the part's footprint
 RIB_W, RIB_PITCH = 0.5, 1.5        # ribs: one line wide
-POST = 1.2                         # posts: round, 1.2 mm, with a domed top
-POST_IN = 0.15                     # how far the dome's apex pokes into the part: contact ~0.8 mm across
-N_POSTS = 8
+POST = 1.0                         # posts: round, 1.0 mm, with a domed top
+POST_IN = 0.15                     # how far the dome's apex pokes into the part: contact ~0.7 mm across
+N_POSTS = 14
 
 
 def footprint(part, z=0.05):
@@ -40,18 +40,22 @@ def ribs(fp):
     return CrossSection.batch_boolean(lines, OpType.Add) ^ inner
 
 
-def post_points(fp, n=N_POSTS):
-    """n points spaced evenly round the outside of the footprint, set in from the edge."""
-    ring = fp.offset(-(POST / 2 + 0.3), JoinType.Round)
-    polys = sorted(ring.to_polygons(), key=lambda p: -abs(CrossSection([p]).area()))
-    p = np.vstack([polys[0], polys[0][:1]])
-    seg = np.hypot(*np.diff(p, axis=0).T)
-    s = np.r_[0, np.cumsum(seg)]
-    out = []
-    for t in np.linspace(0, s[-1], n, endpoint=False):
-        i = np.searchsorted(s, t, side="right") - 1
-        f = (t - s[i]) / seg[i]
-        out.append(p[i] + f * (p[i + 1] - p[i]))
+def post_points(fp, n=N_POSTS, min_gap=1.4):
+    """Up to n points on the face, set in from its edges, spread out: farthest-point picks from
+    points every 0.2 mm round every edge (outer and holes), at least min_gap apart."""
+    ring = fp.offset(-(POST / 2 + 0.15), JoinType.Round)
+    cand = []
+    for poly in ring.to_polygons():
+        p = np.vstack([poly, poly[:1]])
+        for a, b in zip(p[:-1], p[1:]):
+            k = max(1, int(np.hypot(*(b - a)) / 0.2))
+            cand += [a + (b - a) * t for t in np.arange(k) / k]
+    cand = np.array(cand)
+    out = [cand[np.argmin(cand[:, 1])]]                 # start at the lowest point
+    d = np.hypot(*(cand - out[0]).T)
+    while len(out) < n and d.max() >= min_gap:
+        out.append(cand[np.argmax(d)])
+        d = np.minimum(d, np.hypot(*(cand - out[-1]).T))
     return out
 
 
