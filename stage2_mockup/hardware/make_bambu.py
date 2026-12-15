@@ -120,6 +120,12 @@ BATCHES = {
         ("PLA_lap_jig", "PLA fine", "PLA", [("../../stage1_sticks/hardware/butt_housing/lap_jig.stl", "lap jig")]),
         ("TPU", "TPU", "TPU 95A", [("../../stage1_sticks/hardware/butt_housing/housing_v11_part4.stl", "v11 part 4 TPU tether")]),
     ],
+    "housing_v12": [   # stage 1: v11 without the switch, 3 mm magnets, board stops; halves print front-end down
+        ("PLA", "PLA handle", "PLA", [("../../stage1_sticks/hardware/butt_housing/housing_v12_part1_print.stl", "v12 part 1 cradle"),
+                                      ("../../stage1_sticks/hardware/butt_housing/housing_v12_part2_print.stl", "v12 part 2 cover"),
+                                      ("../../stage1_sticks/hardware/butt_housing/housing_v12_part3.stl", "v12 part 3 cap")]),
+        ("TPU", "TPU", "TPU 95A", [("../../stage1_sticks/hardware/butt_housing/housing_v12_part4.stl", "v12 part 4 TPU tether")]),
+    ],
     "skin_test": [     # skin I3 again, fine layers + ironing, to compare with the first one
         ("PLA", "PLA skin", "PLA", [("print/tiles/skins/skin_I3.3mf", "skin I3 fine")]),
     ],

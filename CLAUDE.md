@@ -85,6 +85,10 @@ The owner's brief is in `stage1_sticks/hardware/butt_housing/BRIEF.md` (verbatim
   rear faces (2.4 mm holes). 3x12 pins are short of the 17.7/18.5 mm through-holes: one per hole from
   one side for now; 3x18 pins or 3 mm rod for the final stick. Halves print on their own raft
   (`print_base.py`); lug clearance 0.2 mm after the second test print jammed.
+- **v12 (15 Dec 2026), current:** v11 with NO SWITCH (owner removed it), 3x1 magnets in part 1's
+  rear face (2x1 in the cover), board stops at the pocket's front corners (USB push), halves printed
+  FRONT END DOWN on `print_base.with_ring_base` (seat + domed posts), overhangs re-pointed for that.
+  `housing_v12.py`; Bambu `print/housing_v12/`. `BATT` still assumed.
 - **Firmware brief:** BLE MIDI, `TenorStick-L` note 60 / `-R` note 62, accel +-16 g at 833 Hz, gyro off, 2.8 g trigger, 3.5 ms peak window -> velocity 20-127, 35 ms lockout, Note Off at 25 ms. Not written yet; gyro off conflicts with note-by-orientation (fine for a single-note trigger stick).
 
 ## Next steps

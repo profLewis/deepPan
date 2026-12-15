@@ -1,4 +1,40 @@
-# Stick handle v11 (15 Dec 2026): v10's oval handle, held by two 3 mm metal cross pins
+# Stick handle v12 (15 Dec 2026): no switch, 3 mm magnets, board stops, printed front-end down
+
+v11 with the owner's changes after its test prints (source `housing_v12.py`; pins, half-lap and
+`lap_jig.stl` unchanged, so `lap_tools.py` still matches):
+
+* **No switch** (battery wired straight to the board): no switch recess or slot in the rear face,
+  no knob pocket in the cap. Part 1's rear face now takes **3 x 1 mm magnets** (3.3 mm holes at
+  x = +-3.7, y = -3.3, 0.7 mm wall); the cover's face beside the USB-C still only takes **2 x 1 mm**
+  (2.4 mm holes). The cap has the matching holes.
+* **Board stops:** a block at each front corner of the board pocket (part 1), 0.1 mm in front of
+  the board, bearing on its front edge for |x| 6.6-8.9, so pushing the USB plug in can't push the
+  board forward. The middle stays clear for the battery leads.
+* **Printed the other way up:** each half stands on its round front end, rear face on top (top
+  surfaces print cleanly; the rear faces came out poorly on the v11 raft). The collar's tip is
+  0.85 mm thick (was 0.45) to stand on. Base (`print_base.with_ring_base`): raft 5 mm wider than the
+  end, a seat following the end one empty layer below it, and 9 domed snap-off posts whose tips are
+  fused into it. Overhangs re-pointed for -z up: lugs' and notches' 45 deg ends mirrored, pin holes
+  teardrops, the cavity under the board and the bay's ceiling at the shoulder ramp at 45 deg. The
+  one flat ceiling left is inside the cover over the board (a 14 mm bridge above the USB socket).
+
+![v12 print base and board stops](housing_v12_print_and_stops.png)
+
+![v12 sections](housing_v12_sections.png)
+
+| Part | File | Material | Print |
+| --- | --- | --- | --- |
+| 1 cradle | `housing_v12_part1_print.stl` (`housing_v12_part1.stl` without the base) | PLA | front end down, on its base |
+| 2 cover | `housing_v12_part2_print.stl` | PLA | front end down, on its base |
+| 3 cap | `housing_v12_part3.stl` | PLA | flat end down |
+| 4 tether | `housing_v12_part4.stl` | TPU 95A | flat |
+
+Bambu: `stage2_mockup/hardware/print/housing_v12/housing_v12_PLA.3mf` (about 2 h, 10 g, no supports,
+no brim) and `housing_v12_TPU.3mf`; rebuild with `python make_bambu.py housing_v12`. Snap or cut
+the posts off the collar's end and sand the nubs. Magnets: 2 x 3x1 in part 1 and the cap's lower
+pair, 2 x 2x1 in the cover and the cap's upper pair; check polarity so the cap pulls on.
+
+# v11 (superseded by v12): v10's oval handle, held by two 3 mm metal cross pins
 
 **Owner, 15 Dec:** not keen on the TPU bands; a pin into the wood at the front; the small
 printed pins (v7) didn't print well. Source `housing_v11.py`; tools `lap_tools.py`.

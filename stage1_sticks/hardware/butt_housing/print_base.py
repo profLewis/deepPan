@@ -71,3 +71,42 @@ def with_base(part):
     posts = [one.translate((x, y, 0)) for x, y in post_points(fp)]
     base = Manifold.batch_boolean([raft, rib] + posts, OpType.Add)
     return part.translate((0, 0, LIFT)) + base
+
+
+# ---------------------------------------------------------------- v12: standing on a thin end
+RING_POST, RING_POST_IN, RING_GAP = 1.2, 0.12, 1.8   # dome contact ~0.7 mm across, fits a 0.85 wall
+RING_RAFT_MARGIN = 5.0
+
+
+def ring_post_points(fp, min_gap=RING_GAP, n=40):
+    """Post centres along the middle of a thin footprint: grid points at least 0.3 mm inside it,
+    spread by farthest-point picking."""
+    core = fp.offset(-0.3, JoinType.Round)
+    xmin, ymin, xmax, ymax = core.bounds()
+    g = np.array([(x, y) for x in np.arange(xmin, xmax + 0.05, 0.1) for y in np.arange(ymin, ymax + 0.05, 0.1)])
+    inside = np.array([core.contains((float(x), float(y))) if hasattr(core, "contains") else
+                       (CrossSection.square((0.02, 0.02)).translate((x - 0.01, y - 0.01)) - core).area() < 1e-6
+                       for x, y in g])
+    cand = g[inside]
+    out = [cand[np.argmin(cand[:, 1])]]
+    d = np.hypot(*(cand - out[0]).T)
+    while len(out) < n and d.max() >= min_gap:
+        out.append(cand[np.argmax(d)])
+        d = np.minimum(d, np.hypot(*(cand - out[-1]).T))
+    return out
+
+
+def with_ring_base(part):
+    """A part already standing on a thin face at z = 0 (e.g. the collar's half ring), lifted onto
+    a raft, a seat that follows its face and stops one empty layer below it, and domed posts
+    whose tips are fused into the face."""
+    fp = footprint(part)
+    raft = CrossSection.batch_hull([fp]).offset(RING_RAFT_MARGIN, JoinType.Round).extrude(RAFT_TOP)
+    seat = fp.offset(-0.1, JoinType.Round).extrude(RIB_TOP - RAFT_TOP + 0.01).translate((0, 0, RAFT_TOP - 0.01))
+    r = RING_POST / 2
+    zc = LIFT + RING_POST_IN - r
+    one = (Manifold.cylinder(zc - RAFT_TOP + 0.01, r, r, 32).translate((0, 0, RAFT_TOP - 0.01))
+           + Manifold.sphere(r, 32).translate((0, 0, zc)))
+    posts = [one.translate((float(x), float(y), 0)) for x, y in ring_post_points(fp)]
+    base = Manifold.batch_boolean([raft, seat] + posts, OpType.Add)
+    return part.translate((0, 0, LIFT)) + base
