@@ -37,6 +37,10 @@ would have to shear them.
 | 4 tether | `housing_v11_part4.stl` | TPU 95A | flat |
 | lap jig | `lap_jig.stl` | PLA | on its base |
 
+Bambu projects (P1S 0.4, no supports, sliced as a check): `stage2_mockup/hardware/print/housing_v11/`
+`housing_v11_PLA.3mf` (parts 1-3 + lap jig, 0.12 mm, about 2 h 36 min, 28 g) and `housing_v11_TPU.3mf`
+(tether, 9 min). Rebuild with `python make_bambu.py housing_v11` from `stage2_mockup/hardware/`.
+
 ### Build (v11)
 1. Stick in `lap_jig`, end against the stop. Saw the shoulder down along the fence to the jig's
    top, saw the half off, sand flush with the jig's top.
