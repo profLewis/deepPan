@@ -55,6 +55,12 @@ PROCESSES = {
         "wall_loops": "3", "top_shell_layers": "6", "bottom_shell_layers": "5",
         "sparse_infill_density": "40%", "brim_type": "no_brim",      # the halves bring their own raft
         "curr_bed_type": "Textured PEI Plate"})),                     # the owner's plate
+    # printed pins at 45 deg (owner, 15 Dec): tree supports under the low ends, peelable brim
+    "PLA pins angled": dict(base="0.12mm Fine @BBL X1C", set=dict(COMMON, **{
+        "wall_loops": "4", "top_shell_layers": "6", "bottom_shell_layers": "5",
+        "sparse_infill_density": "100%", "sparse_infill_pattern": "zig-zag", "enable_support": "1", "support_type": "tree(auto)",
+        "brim_type": "outer_only", "brim_width": "3", "brim_object_gap": "0.3",
+        "curr_bed_type": "Textured PEI Plate"})),
     # TPU 95A parts (stick end cap): solid-ish, slow
     "TPU": dict(base="0.20mm Standard @BBL X1C", set=dict(COMMON, **{
         "wall_loops": "3", "top_shell_layers": "5", "bottom_shell_layers": "4",
@@ -135,6 +141,9 @@ BATCHES = {
     ],
     "pins_v12": [      # stage 1: printed 3 mm cross pins for handle v12, lying down (layers along the pin)
         ("PLA", "PLA handle", "PLA", [("../../stage1_sticks/hardware/butt_housing/pins_v12.stl", "v12 pins")]),
+    ],
+    "pins_v12_angled": [   # the same pins tilted 45 deg, with tree supports
+        ("PLA", "PLA pins angled", "PLA", [("../../stage1_sticks/hardware/butt_housing/pins_v12_angled.stl", "v12 pins 45deg")]),
     ],
     "skin_test": [     # skin I3 again, fine layers + ironing, to compare with the first one
         ("PLA", "PLA skin", "PLA", [("print/tiles/skins/skin_I3.3mf", "skin I3 fine")]),

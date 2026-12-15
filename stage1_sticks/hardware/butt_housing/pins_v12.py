@@ -12,7 +12,7 @@ because a printed pin comes out a little off size: try 3.0 first, then 3.1 if lo
     row 1: rear pins  (17.7 mm), d 2.9, 3.0, 3.1
     row 2: front pins (18.5 mm), d 2.9, 3.0, 3.1
     rows 3-4: the same again (spares)
-Usage: python pins_v12.py   -> pins_v12.stl (one plate)
+Usage: python pins_v12.py   -> pins_v12.stl (lying flat), pins_v12_angled.stl (45 deg, with supports)
 """
 import os
 
@@ -24,7 +24,8 @@ from housing_v8 import save
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DIAMS = (2.9, 3.0, 3.1)
-FLAT = 0.35
+FLAT = 0.35          # lying flat: the bed side; angled: 0.2, the "this side down" mark
+TILT = 45.0          # angled plate: pin axis 45 deg up from the bed
 
 
 def pin(d, zy):
@@ -50,7 +51,26 @@ def plate():
     return Manifold.batch_boolean(parts, OpType.Add), lengths
 
 
+def angled_plate(tilt=TILT, flat=0.2):
+    """The same 12 pins tilted (axis 45 deg up from the bed) for printing with supports: rounder
+    than lying flat, and the layers cross the pin at 45 deg, so still strong against the cover
+    lifting. Each pin rests on its lower end; the small flat (assembly underside) faces down."""
+    global FLAT
+    keep, FLAT = FLAT, flat
+    parts = []
+    try:
+        for row, zy in enumerate((h.REAR_PIN, h.FRONT_PIN) * 2):
+            for col, d in enumerate(DIAMS):
+                p = pin(d, zy).rotate((0, -tilt, 0))
+                b = p.bounding_box()
+                parts.append(p.translate((-b[0] + col * 18, -b[1] + row * 9, -b[2])))
+    finally:
+        FLAT = keep
+    return Manifold.batch_boolean(parts, OpType.Add)
+
+
 if __name__ == "__main__":
+    save(angled_plate(), "pins_v12_angled.stl")
     m, lengths = plate()
     save(m, "pins_v12.stl")
     print(f"rear pins {lengths[0]} mm, front pins {lengths[1]} mm (along their axes, ends curved); "
