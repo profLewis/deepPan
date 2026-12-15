@@ -48,12 +48,12 @@ PROCESSES = {
         "wall_loops": "3", "top_shell_layers": "8", "bottom_shell_layers": "6",
         "sparse_infill_density": "40%", "top_surface_pattern": "monotonicline",
         "ironing_type": "top", "ironing_flow": "10%", "ironing_spacing": "0.15"})),
-    # stick handle halves, standing on their rear faces: the first print's auto brim welded on
-    # (0.1 mm gap) and the flared first layer blocked the cap's spigot and closed the magnet holes
+    # stick handle halves, standing on their rear faces: the slicer's brim welded on and the
+    # squashed first layer blocked the cap's spigot and closed the magnet holes, so the halves
+    # now print lifted on their own raft, ribs and snap-off posts (butt_housing/print_base.py)
     "PLA handle": dict(base="0.12mm Fine @BBL X1C", set=dict(COMMON, **{
         "wall_loops": "3", "top_shell_layers": "6", "bottom_shell_layers": "5",
-        "sparse_infill_density": "40%", "brim_type": "outer_only", "brim_width": "4",
-        "brim_object_gap": "0.3", "elefant_foot_compensation": "0.25"})),
+        "sparse_infill_density": "40%", "brim_type": "no_brim"})),   # the halves bring their own raft
     # TPU 95A parts (stick end cap): solid-ish, slow
     "TPU": dict(base="0.20mm Standard @BBL X1C", set=dict(COMMON, **{
         "wall_loops": "3", "top_shell_layers": "5", "bottom_shell_layers": "4",
@@ -114,8 +114,8 @@ BATCHES = {
         ("TPU", "TPU", "TPU 95A", [("../../stage1_sticks/hardware/butt_housing/housing_part4.stl", "part 4 TPU tether")]),
     ],
     "housing_v11": [   # stage 1: oval handle over board + battery, half-lapped stick, 2 x 3 mm metal cross pins
-        ("PLA", "PLA handle", "PLA", [("../../stage1_sticks/hardware/butt_housing/housing_v11_part1.stl", "v11 part 1 cradle"),
-                                    ("../../stage1_sticks/hardware/butt_housing/housing_v11_part2.stl", "v11 part 2 cover"),
+        ("PLA", "PLA handle", "PLA", [("../../stage1_sticks/hardware/butt_housing/housing_v11_part1_print.stl", "v11 part 1 cradle"),
+                                    ("../../stage1_sticks/hardware/butt_housing/housing_v11_part2_print.stl", "v11 part 2 cover"),
                                     ("../../stage1_sticks/hardware/butt_housing/housing_v11_part3.stl", "v11 part 3 cap")]),
         ("PLA_lap_jig", "PLA fine", "PLA", [("../../stage1_sticks/hardware/butt_housing/lap_jig.stl", "lap jig")]),
         ("TPU", "TPU", "TPU 95A", [("../../stage1_sticks/hardware/butt_housing/housing_v11_part4.stl", "v11 part 4 TPU tether")]),

@@ -209,6 +209,10 @@ if __name__ == "__main__":
     for m, n in ((p1, "housing_v11_part1.stl"), (p2, "housing_v11_part2.stl"),
                  (part3(), "housing_v11_part3.stl"), (v8.part4(), "housing_v11_part4.stl")):
         v8.save(m, n)
+    # what goes to the printer: the halves lifted onto a raft, ribs and snap-off posts (print_base.py)
+    import print_base
+    v8.save(print_base.with_base(p1), "housing_v11_part1_print.stl")
+    v8.save(print_base.with_base(p2), "housing_v11_part2_print.stl")
     checks(p1, p2)
     draw([("part 1", p1, "dimgray"), ("cover", p2, "lightsteelblue"), ("cap", cap_world(), "steelblue"),
           ("board", v8.board(), "forestgreen"), ("switch", v8.switch(), "gold"),
