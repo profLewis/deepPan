@@ -127,17 +127,30 @@ def xpin(zy, d, length=30.0):
     return Manifold.cylinder(length, d / 2, d / 2, 48).rotate((0, 90, 0)).translate((-length / 2, y, z))
 
 
-def cover_zone():
+LUG_CL = 0.2        # clearance round the lug in part 1's notch (first print: zero, and it jammed)
+
+
+def lug_solid(grow=0.0):
+    """The two lugs, ends at 45 deg so neither the lug's rear end (on the cover) nor the roof of
+    part 1's notch is a flat overhang when the parts print standing up. grow: offset for the notch."""
+    z, _ = FRONT_PIN
+    z0, z1, d = z - LUG[0] / 2, z + LUG[0] / 2, SPLIT - LUG[1]
+    prof = CrossSection([[(z0, SPLIT + 0.01), (z0 + d, LUG[1]), (z1, LUG[1]), (z1 + d, SPLIT + 0.01)]])
+    if grow:
+        prof = prof.offset(grow, v8.JoinType.Miter)
+    pts = [(x, y, zz) for zz, y in prof.to_polygons()[0] for x in (CH_R + 0.05, 20)]
+    right = Manifold.hull_points(pts)
+    return right + right.mirror((1, 0, 0))
+
+
+def cover_zone(grow=0.0):
     """Above the split; plus a lug each side of the stick round the front pin (vertical inner
     faces just outside the stick, so the cover still drops straight down)."""
-    z, _ = FRONT_PIN
-    lugs = (box(CH_R + 0.05, 20, LUG[1], SPLIT + 0.01, z - LUG[0] / 2, z + LUG[0] / 2)
-            + box(-20, -(CH_R + 0.05), LUG[1], SPLIT + 0.01, z - LUG[0] / 2, z + LUG[0] / 2))
-    return box(-20, 20, SPLIT, 20, -1, Z_END + 1) + lugs
+    return box(-20, 20, SPLIT, 20, -1, Z_END + 1) + lug_solid(grow)
 
 
 def part1():
-    return (outer_body() - interior() - cover_zone() - mag_pockets(MAG_P1)
+    return (outer_body() - interior() - cover_zone(LUG_CL) - mag_pockets(MAG_P1)
             - xpin(REAR_PIN, XPIN_HOLE))
 
 

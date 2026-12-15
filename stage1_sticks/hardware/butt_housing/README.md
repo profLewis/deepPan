@@ -42,9 +42,11 @@ the spigot, and the 2.15 mm magnet holes closed up. Now: 2 x 1 mm magnets in 2.4
 lead-in (3 mm magnets don't fit beside the USB-C and switch: under 0.35 mm wall), 0.4 mm chamfer on
 the spigot's bed edge, cap clearance 0.25 (was 0.15); slicer: outer brim with a 0.3 mm gap,
 elephant-foot compensation 0.25, bed 65 C first layer then 55 C.
+Second print: the cover's lugs jammed in part 1's notches (zero clearance, flat ends sagging
+when printed standing). Now 0.2 mm clearance and 45 deg ends on lug and notch roof.
 
 Bambu projects (P1S 0.4, no supports, sliced as a check): `stage2_mockup/hardware/print/housing_v11/`
-`housing_v11_PLA.3mf` (parts 1-3 + lap jig, 0.12 mm, about 2 h 36 min, 28 g) and `housing_v11_TPU.3mf`
+`housing_v11_PLA.3mf` (parts 1-3, 0.12 mm, about 1 h 52 min, 9 g), `housing_v11_PLA_lap_jig.3mf` and `housing_v11_TPU.3mf`
 (tether, 9 min). Rebuild with `python make_bambu.py housing_v11` from `stage2_mockup/hardware/`.
 
 ### Build (v11)

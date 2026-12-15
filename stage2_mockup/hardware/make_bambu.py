@@ -116,8 +116,8 @@ BATCHES = {
     "housing_v11": [   # stage 1: oval handle over board + battery, half-lapped stick, 2 x 3 mm metal cross pins
         ("PLA", "PLA handle", "PLA", [("../../stage1_sticks/hardware/butt_housing/housing_v11_part1.stl", "v11 part 1 cradle"),
                                     ("../../stage1_sticks/hardware/butt_housing/housing_v11_part2.stl", "v11 part 2 cover"),
-                                    ("../../stage1_sticks/hardware/butt_housing/housing_v11_part3.stl", "v11 part 3 cap"),
-                                    ("../../stage1_sticks/hardware/butt_housing/lap_jig.stl", "lap jig")]),
+                                    ("../../stage1_sticks/hardware/butt_housing/housing_v11_part3.stl", "v11 part 3 cap")]),
+        ("PLA_lap_jig", "PLA fine", "PLA", [("../../stage1_sticks/hardware/butt_housing/lap_jig.stl", "lap jig")]),
         ("TPU", "TPU", "TPU 95A", [("../../stage1_sticks/hardware/butt_housing/housing_v11_part4.stl", "v11 part 4 TPU tether")]),
     ],
     "skin_test": [     # skin I3 again, fine layers + ironing, to compare with the first one
