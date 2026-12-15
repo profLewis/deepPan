@@ -81,6 +81,10 @@ The owner's brief is in `stage1_sticks/hardware/butt_housing/BRIEF.md` (verbatim
   the joint, so lifting shears them): rear through part 1 + the half-lapped wood, front through
   lugs on the cover + the round stick; cap skirt at the rear. Lap jig guides both holes.
   `housing_v11.py`. `BATT` still assumed (13.0 x 4.8 x 38.8): owner to measure.
+  Owner's stock (15 Dec): magnets 2x1, 3x1, 4x2, 6x2 mm; dowel pins 3x12 mm. Only 2x1 fits the
+  rear faces (2.4 mm holes). 3x12 pins are short of the 17.7/18.5 mm through-holes: one per hole from
+  one side for now; 3x18 pins or 3 mm rod for the final stick. Halves print on their own raft
+  (`print_base.py`); lug clearance 0.2 mm after the second test print jammed.
 - **Firmware brief:** BLE MIDI, `TenorStick-L` note 60 / `-R` note 62, accel +-16 g at 833 Hz, gyro off, 2.8 g trigger, 3.5 ms peak window -> velocity 20-127, 35 ms lockout, Note Off at 25 ms. Not written yet; gyro off conflicts with note-by-orientation (fine for a single-note trigger stick).
 
 ## Next steps
