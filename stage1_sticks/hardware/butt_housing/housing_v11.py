@@ -29,7 +29,7 @@ from manifold3d import CrossSection, Manifold
 
 import housing_v8 as v8
 from housing_v8 import (BULK, MAG_P1, MAG_P2, PCB_BOT, PCB_L, POCKET_W, RAIL, SPLIT, TG_D, TG_W,
-                        TG_Z0, USB_OVER, WALL, box, circle, cyl, loft, mag_pockets, oval, slab,
+                        TG_Z0, USB_OVER, WALL, box, circle, cyl, loft, oval, slab,
                         usb_switch_cuts)
 from housing_v9 import draw
 
@@ -52,6 +52,39 @@ Z_END = Z_LAP + COLLAR_OVAL + COLLAR_TAPER
 XPIN_D, XPIN_HOLE = 3.0, 3.1
 REAR_PIN = (Z_ST + 6.5, -3.0)     # through part 1 and the half-lapped wood, under the battery
 FRONT_PIN = (Z_LAP + 3.0, 1.5)    # through the cover's lugs and the full-round stick
+# First print (15 Dec): the rear faces print on the bed, so the 2.15 mm magnet holes closed up
+# and the flared first layer stopped the cap going over the spigot. 2 x 1 mm magnets in 2.4 mm
+# holes with a lead-in (0.15 mm housing, 0.3 mm cap) (3 mm magnets don't fit beside the USB-C and switch), a 0.4 mm
+# chamfer on the spigot's bed edge, and 0.25 mm cap clearance (was 0.15).
+MAG_HOLE, MAG_DEPTH, MAG_LEAD = 2.4, 1.15, 0.3
+SPIG_CHAMF, CAP_FIT = 0.4, 0.25
+
+
+def mag_holes(pts, z0=0.0, sign=1, lead=MAG_LEAD):
+    """Magnet pockets opening at z0 and going in along sign*z, with a 45 deg lead-in at the mouth."""
+    r = MAG_HOLE / 2
+    one = (Manifold.cylinder(MAG_DEPTH + 0.05, r, r, 48).translate((0, 0, -0.05))
+           + Manifold.cylinder(lead + 0.05, r + lead + 0.05, r, 48).translate((0, 0, -0.05)))
+    if sign < 0:
+        one = one.rotate((180, 0, 0))
+    return v8.union(one.translate((x, y, z0)) for x, y in pts)
+
+
+def mag_pockets(pts):
+    # housing faces: a shallower lead-in, or it meets the spigot chamfer at the face
+    return mag_holes(pts, lead=0.15)
+
+
+def cap_world():
+    """v8's cap with the looser skirt and the bigger magnet holes."""
+    skirt = oval(v8.SPIG_IN - CAP_FIT).extrude(v8.SPIG_L + 0.2)
+    return v8.cap_world() - skirt - mag_holes(MAG_P1 + MAG_P2, 0.0, -1)
+
+
+def part3():
+    return cap_world().translate((0, 0, v8.CAP_T))
+
+
 LUG = (8.0, -1.5)                 # the cover's lugs: length along z, how far down they reach (y)
 
 
@@ -63,7 +96,7 @@ def bay_profile():
 
 
 def outer_body():
-    st = [(0, oval(v8.SPIG_IN)), (v8.SPIG_L, oval(v8.SPIG_IN)), (v8.SPIG_L + v8.CHAMF, oval()),
+    st = [(0, oval(v8.SPIG_IN + SPIG_CHAMF)), (SPIG_CHAMF, oval(v8.SPIG_IN)), (v8.SPIG_L, oval(v8.SPIG_IN)), (v8.SPIG_L + v8.CHAMF, oval()),
           (TG_Z0, oval()), (TG_Z0 + TG_D, oval(TG_D)), (TG_Z0 + TG_W - TG_D, oval(TG_D)),
           (TG_Z0 + TG_W, oval()), (Z_LAP + COLLAR_OVAL, oval()), (Z_END, circle(LIP_R))]
     return loft(st)
@@ -134,7 +167,7 @@ def pins():
 
 
 def checks(p1, p2):
-    cap = v8.cap_world()
+    cap = cap_world()
     print("overlaps (mm3): halves %.3f; cap %.3f %.3f; stick %.3f; battery %.3f; board %.3f" % (
         (p1 ^ p2).volume(), (p1 ^ cap).volume(), (p2 ^ cap).volume(),
         ((p1 + p2) ^ stick()).volume(), ((p1 + p2) ^ battery()).volume(), ((p1 + p2) ^ v8.board()).volume()))
@@ -161,10 +194,10 @@ def checks(p1, p2):
 if __name__ == "__main__":
     p1, p2 = part1(), part2()
     for m, n in ((p1, "housing_v11_part1.stl"), (p2, "housing_v11_part2.stl"),
-                 (v8.part3(), "housing_v11_part3.stl"), (v8.part4(), "housing_v11_part4.stl")):
+                 (part3(), "housing_v11_part3.stl"), (v8.part4(), "housing_v11_part4.stl")):
         v8.save(m, n)
     checks(p1, p2)
-    draw([("part 1", p1, "dimgray"), ("cover", p2, "lightsteelblue"), ("cap", v8.cap_world(), "steelblue"),
+    draw([("part 1", p1, "dimgray"), ("cover", p2, "lightsteelblue"), ("cap", cap_world(), "steelblue"),
           ("board", v8.board(), "forestgreen"), ("switch", v8.switch(), "gold"),
           ("stick", stick(), "burlywood"), ("battery", battery(), "royalblue"), ("pins", pins(), "red")],
          [0.5, 12.0, REAR_PIN[0], Z_ST + 25, FRONT_PIN[0]], "housing_v11_sections.png", "v11")
