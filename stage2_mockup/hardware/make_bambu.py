@@ -53,7 +53,8 @@ PROCESSES = {
     # now print lifted on their own raft, ribs and snap-off posts (butt_housing/print_base.py)
     "PLA handle": dict(base="0.12mm Fine @BBL X1C", set=dict(COMMON, **{
         "wall_loops": "3", "top_shell_layers": "6", "bottom_shell_layers": "5",
-        "sparse_infill_density": "40%", "brim_type": "no_brim"})),   # the halves bring their own raft
+        "sparse_infill_density": "40%", "brim_type": "no_brim",      # the halves bring their own raft
+        "curr_bed_type": "Textured PEI Plate"})),                     # the owner's plate
     # TPU 95A parts (stick end cap): solid-ish, slow
     "TPU": dict(base="0.20mm Standard @BBL X1C", set=dict(COMMON, **{
         "wall_loops": "3", "top_shell_layers": "5", "bottom_shell_layers": "4",
