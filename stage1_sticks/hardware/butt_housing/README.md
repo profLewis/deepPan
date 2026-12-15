@@ -1,4 +1,28 @@
-# Stick handle v12 (15 Dec 2026): no switch, 3 mm magnets, board stops, printed front-end down
+# Stick handle v13 (15 Dec 2026): v12 + one M3 screw at the USB end
+
+The v12 cover was loose at the USB end (only the cap and magnets held it there). v13 adds ONE
+**M3 countersunk screw into an M3 x 4 x 5 mm brass heat-set insert**, straight down the middle
+between the board and the battery (source `housing_v13.py`):
+
+* Press the insert (soldering iron) into part 1's post from the joint face: 4.1 mm hole, 5 mm deep.
+* Screw **M3 x 10 countersunk** (tip ends at the insert's bottom; M3 x 12 also fits, 2 mm into the
+  clearance hole below). Head 1 mm below the cover's surface, under the tape.
+* The battery leads pass either side of the post (134 mm2 free there), above a web across part 1's
+  floor that ties the post to the side walls (without it Bambu flagged the post as a floating
+  cantilever when printed front-end down).
+* The wire chamber is 7.35 mm (was 3.0), so the handle is **84.4 mm** (+4.4). Everything from the
+  stick's end forward keeps its place relative to the stick: `lap_jig.stl` and `pins_v12.stl` fit.
+* Otherwise as v12: no switch, 3 x 1 magnets in part 1 / 2 x 1 in the cover, board stops, printed
+  front-end down on `print_base.with_ring_base`.
+
+![v13 sections](housing_v13_sections.png)
+
+Print: `housing_v13_part1_print.stl`, `housing_v13_part2_print.stl`, `housing_v13_part3.stl` (PLA),
+`housing_v13_part4.stl` (TPU). Bambu: `stage2_mockup/hardware/print/housing_v13/` (PLA plate about
+2 h, 10.6 g, no supports, Textured PEI, bed 65 C first layer then 55 C). Pins: `pins_v12.stl`
+(`stage2_mockup/hardware/print/pins_v12/`), flat side down.
+
+# v12 (superseded by v13): no switch, 3 mm magnets, board stops, printed front-end down
 
 v11 with the owner's changes after its test prints (source `housing_v12.py`; pins, half-lap and
 `lap_jig.stl` unchanged, so `lap_tools.py` still matches):

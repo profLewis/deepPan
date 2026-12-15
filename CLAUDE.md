@@ -89,6 +89,10 @@ The owner's brief is in `stage1_sticks/hardware/butt_housing/BRIEF.md` (verbatim
   rear face (2x1 in the cover), board stops at the pocket's front corners (USB push), halves printed
   FRONT END DOWN on `print_base.with_ring_base` (seat + domed posts), overhangs re-pointed for that.
   `housing_v12.py`; Bambu `print/housing_v12/`. `BATT` still assumed.
+- **v13 (15 Dec 2026), current:** v12 + one M3 x 10 countersunk screw into an M3x4x5 heat-set insert
+  between board and battery (cover was loose at the USB end); handle 84.4 mm. Owner's hardware:
+  1490-pc M2-M5 countersunk machine screw kit + nuts, M2x6 pan self-tappers, M3x4x5 inserts, M3x10
+  countersunk. Metal 3 mm pins rejected: printed pins `pins_v12.stl` (ends follow the oval, flat down).
 - **Firmware brief:** BLE MIDI, `TenorStick-L` note 60 / `-R` note 62, accel +-16 g at 833 Hz, gyro off, 2.8 g trigger, 3.5 ms peak window -> velocity 20-127, 35 ms lockout, Note Off at 25 ms. Not written yet; gyro off conflicts with note-by-orientation (fine for a single-note trigger stick).
 
 ## Next steps

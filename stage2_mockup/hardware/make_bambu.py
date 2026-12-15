@@ -127,6 +127,12 @@ BATCHES = {
                                       ("../../stage1_sticks/hardware/butt_housing/housing_v12_part3.stl", "v12 part 3 cap")]),
         ("TPU", "TPU", "TPU 95A", [("../../stage1_sticks/hardware/butt_housing/housing_v12_part4.stl", "v12 part 4 TPU tether")]),
     ],
+    "housing_v13": [   # stage 1: v12 + M3 screw into a heat-set insert at the USB end
+        ("PLA", "PLA handle", "PLA", [("../../stage1_sticks/hardware/butt_housing/housing_v13_part1_print.stl", "v13 part 1 cradle"),
+                                      ("../../stage1_sticks/hardware/butt_housing/housing_v13_part2_print.stl", "v13 part 2 cover"),
+                                      ("../../stage1_sticks/hardware/butt_housing/housing_v13_part3.stl", "v13 part 3 cap")]),
+        ("TPU", "TPU", "TPU 95A", [("../../stage1_sticks/hardware/butt_housing/housing_v13_part4.stl", "v13 part 4 TPU tether")]),
+    ],
     "pins_v12": [      # stage 1: printed 3 mm cross pins for handle v12, lying down (layers along the pin)
         ("PLA", "PLA handle", "PLA", [("../../stage1_sticks/hardware/butt_housing/pins_v12.stl", "v12 pins")]),
     ],
