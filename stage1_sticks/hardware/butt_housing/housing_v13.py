@@ -100,8 +100,50 @@ def cap_world():
     st += [(zg - w / 2 - d, oval()), (zg - w / 2, oval(d)), (zg + w / 2, oval(d)), (zg + w / 2 + d, oval()),
            (v8.SPIG_L - 0.1, oval())]
     skirt = oval(v8.SPIG_IN - CAP_FIT).extrude(v8.SPIG_L + 0.2)
-    return (loft(st) - skirt - mag_holes(MAG_P1, 0.0, -1, hole=MAG3_HOLE)
-            - mag_holes(MAG_P2, 0.0, -1))
+    cap = (loft(st) - skirt - mag_holes(MAG_P1, 0.0, -1, hole=MAG3_HOLE)
+           - mag_holes(MAG_P2, 0.0, -1))
+    return cap + cap_key() - cap_text()
+
+
+# ---------------------------------------------------------------- cap key and lettering (owner, 15 Dec)
+KEY_W, KEY_H, KEY_CL = 2.0, 0.6, 0.2     # notch in part 1's spigot (bottom centre); rib on the cap's skirt
+
+
+def cap_key():
+    """A rib inside the cap's skirt at the bottom, so the cap only goes on one way up (upside down
+    its 3 mm magnet holes would meet the cover's 2 mm magnets, repelling)."""
+    yb = bottom_y(0) + v8.SPIG_IN                # the spigot's bottom surface at x = 0
+    w = KEY_W - 2 * KEY_CL
+    rib = box(-w / 2, w / 2, yb - CAP_FIT - 0.5, yb + KEY_H - KEY_CL, 0.0, v8.SPIG_L)
+    return rib ^ oval().extrude(v8.SPIG_L)
+
+
+def key_notch():
+    yb = bottom_y(0) + v8.SPIG_IN
+    return box(-KEY_W / 2, KEY_W / 2, yb - 2, yb + KEY_H, -1, v8.SPIG_L + 0.05)
+
+
+TEXT = [("\u00a9 2026", 5.0), ("Timbaloo", 2.4), ("Ltd", -0.1)]   # line, centre y (x size / 2)
+TEXT_SIZE, TEXT_DEPTH = 1.8, 0.3
+
+
+def cap_text():
+    """Engraved on the cap's inner face (z = 0, read looking at it from the housing side), between
+    the magnets; on top when the cap prints."""
+    from manifold3d import FillRule
+    from matplotlib.font_manager import FontProperties
+    from matplotlib.textpath import TextPath
+    fp = FontProperties(family="DejaVu Sans", weight="bold")
+    out = []
+    for line, yc in TEXT:
+        polys = [p for p in TextPath((0, 0), line, size=TEXT_SIZE, prop=fp).to_polygons() if len(p) > 2]
+        cs = CrossSection(polys, FillRule.EvenOdd)
+        b = cs.bounds()
+        out.append(cs.translate((-(b[0] + b[2]) / 2, yc * TEXT_SIZE / 2 - (b[1] + b[3]) / 2)))
+    t = out[0]
+    for c in out[1:]:
+        t = t + c
+    return t.extrude(TEXT_DEPTH + 0.05).translate((0, 0, -TEXT_DEPTH))
 
 
 def part3():
@@ -262,7 +304,7 @@ def cover_zone(grow=0.0):
 
 
 def part1():
-    return (outer_body() - interior() - screw_cuts() - cover_zone(LUG_CL) - mag_pockets(MAG_P1, MAG3_HOLE)
+    return (outer_body() - interior() - screw_cuts() - key_notch() - cover_zone(LUG_CL) - mag_pockets(MAG_P1, MAG3_HOLE)
             - xpin(REAR_PIN, XPIN_HOLE, tear=True))
 
 
