@@ -73,9 +73,13 @@ def angled_plate(tilt=TILT, flat=0.2):
 # ---------------------------------------------------------------- our own supports for the 45 deg pins
 SUP_LIFT = 2.0            # the pin's lowest point above the bed
 SUP_RAFT = 0.92           # raft: 0.2 first layer + 6 x 0.12
-SUP_GAP = 0.2             # fin top below the pin (vertical): about one empty layer at 0.12 mm
+SUP_GAP = 0.3             # fin top below the pin (vertical): under a 45 deg underside 0.2 fused (owner, 15 Dec);
+                          # ~wheat's CONTACT_ZGAP_SLOPE (0.24) plus margin: the fin steadies, never bonds
 FIN_W = 0.6               # fin: thin wall under each pin's lowest line
-POST_D, POST_POKE = 1.2, 0.25   # domed posts; dome tip pokes 0.25 (vertical) into the pin (~0.85 mm contact)
+POST_D = 1.0              # post below its neck
+NECK_D, NECK_L, NECK_IN = 0.42, 0.5, 0.1   # wheat's point contact (tools/kit_towers.py): a neck one extrusion line
+                          # across (thinner is dropped by the slicer), 0.5 mm long, 0.1 mm into the pin: ~0.14 mm2
+                          # bonded, the break in the neck. The 0.85 mm domes (~0.6 mm2) wouldn't come off.
 N_POSTS = 3
 
 
@@ -89,8 +93,9 @@ def _underside(p, yc, xs):
 
 
 def supported_plate(tilt=TILT, flat=0.2):
-    """The 12 pins at 45 deg lifted onto a raft, each on a fin (one empty layer below it) and 3
-    domed posts fused to it only at their tips: no slicer supports or brim."""
+    """The 12 pins at 45 deg lifted onto a raft, each on a fin (0.3 mm below it, never bonded) and 3
+    posts ending in wheat's point contact (a 0.42 mm neck, 0.1 mm into the pin): no slicer supports
+    or brim."""
     global FLAT
     keep, FLAT = FLAT, flat
     pins, sup = [], []
@@ -114,12 +119,15 @@ def supported_plate(tilt=TILT, flat=0.2):
                 # posts: at the lowest point, a third and two thirds along
                 i_low = int(np.argmin([z for _, z in pts]))
                 picks = sorted({i_low, len(pts) // 3, 2 * len(pts) // 3})[:N_POSTS]
-                r = POST_D / 2
+                r, rn = POST_D / 2, NECK_D / 2
                 for i in picks:
                     x, z = pts[i]
-                    zc = z + POST_POKE - r
-                    post = (Manifold.cylinder(zc - SUP_RAFT + 0.01, r, r, 32).translate((x, yc, SUP_RAFT - 0.01))
-                            + Manifold.sphere(r, 32).translate((x, yc, zc)))
+                    z_tip = z + NECK_IN                 # the neck's top, 0.1 mm into the pin
+                    z_n = z_tip - NECK_IN - NECK_L      # the neck's foot
+                    z_c = z_n - 0.4                     # the cone's foot
+                    post = (Manifold.cylinder(z_c - SUP_RAFT + 0.01, r, r, 24).translate((x, yc, SUP_RAFT - 0.01))
+                            + Manifold.cylinder(0.41, r, rn, 24).translate((x, yc, z_c - 0.01))
+                            + Manifold.cylinder(z_tip - z_n + 0.01, rn, rn, 16).translate((x, yc, z_n - 0.01)))
                     sup.append(post)
                 sup.append(fin)
                 pins.append(p)
