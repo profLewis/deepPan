@@ -6,8 +6,8 @@ spigot the cap slides over. Instead the part's real face is lifted off the bed:
     raft   a pad wider than the part, stuck to the bed, so the tall half can't topple
     ribs   thin ribs on the raft, ending one layer (0.12 mm) below the part: the part's first layer
            bridges onto them, as on a slicer's breakaway support, and lifts off cleanly
-    posts  a few small posts round the edge fused into the part, so the nozzle can't knock it off;
-           snap or cut them off, then sand the nubs
+    posts  a few small round posts with domed tops; only the top of each dome is fused into the part
+           (a spot ~0.8 mm across), so the nozzle can't knock it off; snap them off, sand the nubs
 
 Heights line up with Bambu's 0.12 mm process (0.2 mm first layer, then 0.12 mm): each solid ends
 0.02 mm inside a layer boundary, so the gap is exactly one empty layer.
@@ -22,7 +22,8 @@ RIB_TOP = RAFT_TOP + RIB_LAYERS * LH
 LIFT = RIB_TOP + LH + 0.02         # the part's real face: one empty layer above the ribs
 RAFT_MARGIN = 4.0                  # raft beyond the part's footprint
 RIB_W, RIB_PITCH = 0.5, 1.5        # ribs: one line wide
-POST = 0.8                         # posts: square, fused 0.3 mm into the part
+POST = 1.2                         # posts: round, 1.2 mm, with a domed top
+POST_IN = 0.15                     # how far the dome's apex pokes into the part: contact ~0.8 mm across
 N_POSTS = 8
 
 
@@ -59,7 +60,10 @@ def with_base(part):
     fp = footprint(part)
     raft = CrossSection.batch_hull([fp]).offset(RAFT_MARGIN, JoinType.Round).extrude(RAFT_TOP)
     rib = ribs(fp).extrude(RIB_TOP - RAFT_TOP + 0.01).translate((0, 0, RAFT_TOP - 0.01))
-    posts = [Manifold.cube((POST, POST, LIFT + 0.3 - RAFT_TOP + 0.01)).translate(
-        (x - POST / 2, y - POST / 2, RAFT_TOP - 0.01)) for x, y in post_points(fp)]
+    r = POST / 2
+    zc = LIFT + POST_IN - r                       # dome centre: apex POST_IN above the part's face
+    one = (Manifold.cylinder(zc - RAFT_TOP + 0.01, r, r, 32).translate((0, 0, RAFT_TOP - 0.01))
+           + Manifold.sphere(r, 32).translate((0, 0, zc)))
+    posts = [one.translate((x, y, 0)) for x, y in post_points(fp)]
     base = Manifold.batch_boolean([raft, rib] + posts, OpType.Add)
     return part.translate((0, 0, LIFT)) + base
