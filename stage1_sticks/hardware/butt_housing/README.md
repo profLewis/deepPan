@@ -15,6 +15,8 @@ between the board and the battery (source `housing_v13.py`):
 * Otherwise as v12: no switch, 3 x 1 magnets in part 1 / 2 x 1 in the cover, board stops, printed
   front-end down on `print_base.with_ring_base`.
 
+![v13 views](housing_v13_views.png)
+
 ![v13 sections](housing_v13_sections.png)
 
 Print: `housing_v13_part1_print.stl`, `housing_v13_part2_print.stl`, `housing_v13_part3.stl` (PLA),
