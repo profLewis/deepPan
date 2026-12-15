@@ -12,7 +12,8 @@ because a printed pin comes out a little off size: try 3.0 first, then 3.1 if lo
     row 1: rear pins  (17.7 mm), d 2.9, 3.0, 3.1
     row 2: front pins (18.5 mm), d 2.9, 3.0, 3.1
     rows 3-4: the same again (spares)
-Usage: python pins_v12.py   -> pins_v12.stl (lying flat), pins_v12_angled.stl (45 deg, with supports)
+Usage: python pins_v12.py   -> pins_v12.stl (lying flat), pins_v12_angled.stl (45 deg, slicer supports),
+       pins_v12_supported.stl (45 deg on our own raft, fins and domed snap-off posts)
 """
 import os
 
@@ -69,7 +70,69 @@ def angled_plate(tilt=TILT, flat=0.2):
     return Manifold.batch_boolean(parts, OpType.Add)
 
 
+# ---------------------------------------------------------------- our own supports for the 45 deg pins
+SUP_LIFT = 2.0            # the pin's lowest point above the bed
+SUP_RAFT = 0.92           # raft: 0.2 first layer + 6 x 0.12
+SUP_GAP = 0.2             # fin top below the pin (vertical): about one empty layer at 0.12 mm
+FIN_W = 0.6               # fin: thin wall under each pin's lowest line
+POST_D, POST_POKE = 1.2, 0.25   # domed posts; dome tip pokes 0.25 (vertical) into the pin (~0.85 mm contact)
+N_POSTS = 3
+
+
+def _underside(p, yc, xs):
+    """The pin's lowest z at each x, along its centre line y = yc."""
+    out = []
+    for x in xs:
+        col = p ^ Manifold.cube((0.1, 0.1, 50)).translate((x - 0.05, yc - 0.05, -1))
+        out.append(col.bounding_box()[2] if not col.is_empty() else None)
+    return out
+
+
+def supported_plate(tilt=TILT, flat=0.2):
+    """The 12 pins at 45 deg lifted onto a raft, each on a fin (one empty layer below it) and 3
+    domed posts fused to it only at their tips: no slicer supports or brim."""
+    global FLAT
+    keep, FLAT = FLAT, flat
+    pins, sup = [], []
+    try:
+        for row, zy in enumerate((h.REAR_PIN, h.FRONT_PIN) * 2):
+            for col, d in enumerate(DIAMS):
+                p = pin(d, zy).rotate((0, -tilt, 0))
+                b = p.bounding_box()
+                x0, y0 = col * 18.0, row * 9.0
+                p = p.translate((-b[0] + x0, -b[1] + y0, -b[2] + SUP_LIFT))
+                b = p.bounding_box()
+                yc = (b[1] + b[4]) / 2
+                xs = np.linspace(b[0] + 0.15, b[3] - 0.15, 40)
+                zl = _underside(p, yc, xs)
+                pts = [(x, z) for x, z in zip(xs, zl) if z is not None]
+                # fin: polygon in (x, z) under the pin's lowest line, extruded FIN_W in y
+                top = [(x, z - SUP_GAP) for x, z in pts]
+                poly = [(top[0][0], SUP_RAFT - 0.01)] + top + [(top[-1][0], SUP_RAFT - 0.01)]
+                from manifold3d import CrossSection
+                fin = CrossSection([poly[::-1]]).extrude(FIN_W).rotate((90, 0, 0)).translate((0, yc + FIN_W / 2, 0))
+                # posts: at the lowest point, a third and two thirds along
+                i_low = int(np.argmin([z for _, z in pts]))
+                picks = sorted({i_low, len(pts) // 3, 2 * len(pts) // 3})[:N_POSTS]
+                r = POST_D / 2
+                for i in picks:
+                    x, z = pts[i]
+                    zc = z + POST_POKE - r
+                    post = (Manifold.cylinder(zc - SUP_RAFT + 0.01, r, r, 32).translate((x, yc, SUP_RAFT - 0.01))
+                            + Manifold.sphere(r, 32).translate((x, yc, zc)))
+                    sup.append(post)
+                sup.append(fin)
+                pins.append(p)
+    finally:
+        FLAT = keep
+    allp = Manifold.batch_boolean(pins, OpType.Add)
+    bb = allp.bounding_box()
+    raft = Manifold.cube((bb[3] - bb[0] + 6, bb[4] - bb[1] + 6, SUP_RAFT)).translate((bb[0] - 3, bb[1] - 3, 0))
+    return allp + Manifold.batch_boolean([raft] + sup, OpType.Add)
+
+
 if __name__ == "__main__":
+    save(supported_plate(), "pins_v12_supported.stl")
     save(angled_plate(), "pins_v12_angled.stl")
     m, lengths = plate()
     save(m, "pins_v12.stl")
