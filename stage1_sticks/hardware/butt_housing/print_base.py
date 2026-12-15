@@ -74,7 +74,8 @@ def with_base(part):
 
 
 # ---------------------------------------------------------------- v12: standing on a thin end
-RING_POST, RING_POST_IN, RING_GAP = 1.2, 0.12, 1.8   # dome contact ~0.7 mm across, fits a 0.85 wall
+RING_GAP = 1.8                     # post spacing round the collar's end (posts: point_post)
+RING_NECK_R = 0.3
 RING_RAFT_MARGIN = 5.0
 
 
@@ -98,15 +99,35 @@ def ring_post_points(fp, min_gap=RING_GAP, n=40):
 
 def with_ring_base(part):
     """A part already standing on a thin face at z = 0 (e.g. the collar's half ring), lifted onto
-    a raft, a seat that follows its face and stops one empty layer below it, and domed posts
-    whose tips are fused into the face."""
+    a raft, a seat that follows its face and stops one empty layer below it, and posts ending in
+    point contacts (point_post) fused into the face."""
     fp = footprint(part)
     raft = CrossSection.batch_hull([fp]).offset(RING_RAFT_MARGIN, JoinType.Round).extrude(RAFT_TOP)
     seat = fp.offset(-0.1, JoinType.Round).extrude(RIB_TOP - RAFT_TOP + 0.01).translate((0, 0, RAFT_TOP - 0.01))
-    r = RING_POST / 2
-    zc = LIFT + RING_POST_IN - r
-    one = (Manifold.cylinder(zc - RAFT_TOP + 0.01, r, r, 32).translate((0, 0, RAFT_TOP - 0.01))
-           + Manifold.sphere(r, 32).translate((0, 0, zc)))
-    posts = [one.translate((float(x), float(y), 0)) for x, y in ring_post_points(fp)]
+    # the handle halves stand 86 mm tall on these: a neck 0.6 mm across (~0.28 mm2 each; one line, 0.42, left
+    # Bambu calling part 1 a floating cantilever)
+    posts = [point_post(float(x), float(y), RAFT_TOP, LIFT, neck_r=RING_NECK_R) for x, y in ring_post_points(fp)]
     base = Manifold.batch_boolean([raft, seat] + posts, OpType.Add)
     return part.translate((0, 0, LIFT)) + base
+
+
+# ---------------------------------------------------------------- point contact (shared: pins, handle bases)
+PT_POST_R = 0.5          # post below the contact
+PT_NECK_R = 0.21         # neck: one extrusion line across (thinner is dropped by the slicer; wheat kit_towers.py)
+PT_NECK_L = 0.3          # short, so the stub it leaves is short
+PT_IN = 0.12             # the neck's flat end this far into the part: ~0.14 mm2 bonded
+
+
+def point_post(x, y, z0, z_surf, post_r=PT_POST_R, neck_r=PT_NECK_R):
+    """A support post from z0 up to a part's underside at z_surf: a domed shoulder running into a
+    short neck one line wide (0.42 mm) whose flat end is PT_IN into the part. It snaps at the neck
+    and leaves a small stub (owner, 15 Dec, after domes 0.7-0.85 mm across wouldn't come off;
+    wheat's point contacts). A domed TIP doesn't work: under the part it narrows below a line and
+    the slicer drops it, so nothing bonds (Bambu: floating regions)."""
+    z_top = z_surf + PT_IN
+    z_n0 = z_top - PT_IN - PT_NECK_L               # neck's foot
+    z_sh = z_n0 - post_r * 0.6                     # shoulder dome's centre: its top runs into the neck
+    post = Manifold.cylinder(max(z_sh - z0, 0.01) + 0.01, post_r, post_r, 24).translate((x, y, z0 - 0.01))
+    shoulder = Manifold.sphere(post_r, 24).translate((x, y, z_sh))
+    neck = Manifold.cylinder(z_top - z_n0 + 0.2, neck_r, neck_r, 16).translate((x, y, z_n0 - 0.2))
+    return post + shoulder + neck
