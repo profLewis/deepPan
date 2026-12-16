@@ -99,15 +99,23 @@ if __name__ == "__main__":
     import matplotlib.pyplot as plt
     s = np.linspace(-30, 30, 241)
     X, Y = np.meshgrid(s, s)
-    fig, axs = plt.subplots(1, 3, figsize=(13, 4.4), constrained_layout=True)
-    for axp, (m, a, H) in zip(axs, [("6x3 N52", 35, 9), ("6x3 N52", 35, 12), ("4x2 N35", 35, 9)]):
+    H, a = 9, 35        # real case: magnet centre 6 mm above the playing face, sensor die 3 mm below it
+    panels = [("4x2 N35", "4 x 2 mm N35 (in stock)"), ("6x3 N52", "6 x 3 mm N52"),
+              ("8x4 N52", "8 x 4 mm N52"), ("5x10 N52", "5 x 10 mm N52 (CHOSEN)")]
+    fig, axs = plt.subplots(2, 2, figsize=(10.5, 10), constrained_layout=True)
+    for axp, (m, name) in zip(axs.ravel(), panels):
         Bz = field(m, a, H, X, Y) * 1e3
+        R, pk, _ = detect_radius(m, a, H)
         im = axp.contourf(X, Y, np.clip(Bz, -15, 15), levels=np.linspace(-15, 15, 31), cmap="RdBu_r")
         axp.contour(X, Y, np.abs(Bz), levels=[B_TH * 1e3], colors="k", linewidths=1.2)
         axp.plot(0, 0, "k+")
         axp.annotate("", xy=(8, 0), xytext=(-12, 0), arrowprops=dict(arrowstyle="->"))
-        axp.set_title(f"{m}, stick {a}° to pad, magnet centre {H} mm above sensor plane", fontsize=9)
+        axp.set_title(f"{name}\nseen within about {R:.0f} mm, peak {pk * 1e3:.0f} mT",
+                      fontsize=11, fontweight="bold" if "CHOSEN" in name else "normal")
         axp.set_aspect("equal"); axp.set_xlabel("x, mm (stick travels +x)"); axp.set_ylabel("y, mm")
-    fig.colorbar(im, ax=axs, label="Bz at the sensor, mT (clipped ±15); black line: |Bz| = 1 mT")
-    fig.savefig(os.path.join(HERE, "hall_field.png"), dpi=130)
+    fig.suptitle(f"Field at one Hall sensor from the stick-tip magnet (stick at {a}° to the pad, "
+                 f"magnet centre {H} mm above the sensor)\n+ = sensor; arrow = stick direction; "
+                 f"black line = {B_TH * 1e3:.0f} mT detection edge", fontsize=11)
+    fig.colorbar(im, ax=axs, shrink=0.8, label="Bz at the sensor, mT (clipped at ±15)")
+    fig.savefig(os.path.join(HERE, "hall_field.png"), dpi=120)
     print("wrote hall_field.png")

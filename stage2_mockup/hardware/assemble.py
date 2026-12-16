@@ -299,7 +299,11 @@ def assemble(tiles, parts, only=(), extra=None):
             if ww < 1.0:
                 print(f"    THIN groove fill {p}-{q}: {ww:.2f} mm")
         if not only:
-            bad = top_view_check(worldparts, surf)
+            try:
+                bad = top_view_check(worldparts, surf)
+            except ModuleNotFoundError as e:          # trimesh's ray test needs rtree
+                print(f"  top-view check skipped ({e.name} not installed)")
+                bad = []
             if bad:
                 import collections
                 c = collections.Counter(f"{k[1]} {k[0]}" for _, _, k in bad)

@@ -81,6 +81,19 @@ def small_parts(t, L, surf):
     A = np.c_[Pu - P0, Pv - P0]
     lid = lid.warp_batch(lambda V: np.c_[(V[:, :2] @ A.T) + P0, V[:, 2] - L["H"] - MT.LID_T])
     out["lid"] = (lid, 1)
+    if L.get("hall"):                       # Hall sensors in their skin pockets (face up, 1 mm under the top)
+        hs = []
+        for q, ceil in zip(L["hall"], L.get("hall_depth", [])):
+            b = Manifold.cube((4.0, 3.0, 1.5)).translate((float(q[0]) - 2.0, float(q[1]) - 1.5, ceil - 1.5))
+            hs.append(b + cyl(q, 0.3, ceil - 4.0, ceil - 1.5, 8))
+        if hs:
+            out["hall"] = (Manifold.batch_boolean(hs, __import__("manifold3d").OpType.Add), len(hs))
+        sc = []
+        for q, b in zip(F.get("screws", []), F.get("bite", [])):
+            h0 = b - MT.SCREW_L
+            sc.append(cyl(q, 1.0, h0, b, 12) + cyl(q, 1.9, h0 - 1.4, h0, 16))
+        if sc:
+            out["screw"] = (Manifold.batch_boolean(sc, __import__("manifold3d").OpType.Add), len(sc))
     if L["under"]:
         r, h0, h1 = CR.post_dims(L, -(L["H"] + CR.TPU_T))
         out["tpu"] = (cyl(L["pz"], r, h0, h1, 32), 1)
@@ -163,37 +176,14 @@ def tube(P, r, seg=8):
     return V, np.array(F)
 
 
-def electronics(tiles, lids, bowl_v):
-    """Hub (3 mux boxes + Pico, stacked on 4 x M3 under the bowl's centre) and one cable per pad:
-    straight down from its lid through the bowl's access hole, along the underside of the bowl
-    towards the centre, then into its ring's mux box at the hole opposite its channel."""
-    from scipy.spatial import cKDTree
-    tree = cKDTree(bowl_v[:, [0, 2]])
-
-    def under(x, z):                       # the bowl's underside below plan point (x, z)
-        idx = tree.query_ball_point([x, z], 8.0)
-        return bowl_v[idx, 1].min() if idx else None
-
-    y_top = under(0.0, 0.0) - 0.5          # the hub screws up to the bowl's underside
+def control_box():
+    """The control box in the wall opening: [(kind, V, F)], place(), its centre."""
     out = []
-    y = y_top
-    level = {}
-    for ring in HUB_ORDER:
-        L_, W_, H_ = MUX_BOX
-        level[ring] = y - H_ / 2
-        out.append(("mux", *box((0, y - H_ / 2, 0), (L_, H_, W_))))
-        out.append(("board", *box((0, y - H_ + 1.4 + 3.0 + 0.8, 0), (41.0, 1.6, 18.5))))
-        y -= H_
-    for sx in (-1, 1):                      # the 4 M3 stack screws, through the ears
-        for sz in (-1, 1):
-            out.append(("bolt", *mesh_of(Manifold.cylinder(y_top - y + 4.0, 1.5, 1.5, 12)
-                                         .rotate((-90, 0, 0)).translate((sx * 27.5, y - 4.0, sz * 12.0)))))
     # control box (owner's idea, 5 Dec): Pico 2 on the Pico Audio board, speaker, OLED, knob,
     # LiPo + charger. It sits in an opening in the drum's side (wall.py, CTRL_THETA) on 2 rails,
     # front flush with the outside; it slides out to sit beside the drum on its lead.
     # One 9-core lead joins it to the hub: SIG x 3, S0-S3, 3V3, GND (GX16-10 plug at the box).
     # Built here round the origin, front face +z, then turned and moved into the opening.
-    i_box = len(out)
     yb = 0.0
     shell = Manifold.cube(CTRL_BOX, True)
     shell = shell - Manifold.cube((CTRL_BOX[0] - 4, CTRL_BOX[1] - 4, CTRL_BOX[2] - 4), True)
@@ -226,10 +216,69 @@ def electronics(tiles, lids, bowl_v):
     Tc = np.array([rc * np.cos(np.radians(WL.CTRL_THETA)), WL.Y_BOT + 3.0 + CTRL_BOX[1] / 2,
                    rc * np.sin(np.radians(WL.CTRL_THETA))])
     place = lambda V: np.asarray(V) @ Rm.T + Tc
-    out[i_box:] = [(k, place(V), F) for k, V, F in out[i_box:]]
-    ymin = min(V[:, 1].min() for _, V, _ in out[i_box:])
-    print(f"hub y {y:.0f} .. {y_top:.0f}; control box in the wall at {WL.CTRL_THETA:.0f} deg, y {ymin:.0f} .. "
-          f"{ymin + CTRL_BOX[1]:.0f} (drum bottom {WL.Y_BOT:.0f})")
+    out = [(k, place(V), F) for k, V, F in out]
+    return out, place, Tc
+
+
+def electronics_hall(tiles, under):
+    """Hall-era hub (hub_deck.py): a deck hung under the bowl's centre with the hub sled and the
+    10 mux sleds; one 10-way ribbon per pad to its Hall sled, its PZ core on to the piezo sled."""
+    import hub_deck as HD
+    import cable_guides as CG
+
+    def und(x, z):
+        u = under(float(x), float(z))
+        return u if u is not None else -60.0
+    out, info = HD.layout(tiles, und)
+    boxp, place, Tc = control_box()
+    out += boxp
+    plans = {t["pad"]: MT.plan_tile(t, MT.disc_sizes()) for t in tiles}
+    R = CG.routes(tiles, plans, lambda x, z: np.array([und(x[0], z[0])]))
+    drops = {p: r["drop"] for p, r in R.items()}
+    wires = []
+    for p, kind, P in HD.ribbons(tiles, drops, und, info):
+        wires.append((p, kind, *tube(P, HD.RIBBON_R if kind != "pz" else 0.6)))
+    # control lead: hub sled to the control box's GX16 socket
+    hubp = info["place"]["hub"].world([[100.0, 70.0, 4.0]])[0]
+    sock = place([[-CTRL_BOX[0] / 2 - 12.0, 0.0, -15.0]])[0]
+    mid = np.array([sock[0] * 0.5, info["deck_y"] - 8.0, sock[2] * 0.5])
+    Vl, Fl = tube(np.array([hubp, hubp + [0.0, -12.0, 0.0], mid, sock + [0, 8.0, 0], sock]), 2.5)
+    out.append(("usb", Vl, Fl))
+    print(f"Hall hub: deck top y {info['deck_y']:.0f}, sled tops {info['floor_y'] + info['sh']:.0f}, "
+          f"deck {2 * info['X']:.0f} x {2 * info['Z']:.0f} mm in 2 halves")
+    return out, wires
+
+
+def electronics(tiles, lids, bowl_v):
+    """Hub (3 mux boxes + Pico, stacked on 4 x M3 under the bowl's centre) and one cable per pad:
+    straight down from its lid through the bowl's access hole, along the underside of the bowl
+    towards the centre, then into its ring's mux box at the hole opposite its channel."""
+    from scipy.spatial import cKDTree
+    tree = cKDTree(bowl_v[:, [0, 2]])
+
+    def under(x, z):                       # the bowl's underside below plan point (x, z)
+        idx = tree.query_ball_point([x, z], 8.0)
+        return bowl_v[idx, 1].min() if idx else None
+
+    if os.path.exists(MT.HALL_FILE):
+        return electronics_hall(tiles, under)
+    y_top = under(0.0, 0.0) - 0.5          # the hub screws up to the bowl's underside
+    out = []
+    y = y_top
+    level = {}
+    for ring in HUB_ORDER:
+        L_, W_, H_ = MUX_BOX
+        level[ring] = y - H_ / 2
+        out.append(("mux", *box((0, y - H_ / 2, 0), (L_, H_, W_))))
+        out.append(("board", *box((0, y - H_ + 1.4 + 3.0 + 0.8, 0), (41.0, 1.6, 18.5))))
+        y -= H_
+    for sx in (-1, 1):                      # the 4 M3 stack screws, through the ears
+        for sz in (-1, 1):
+            out.append(("bolt", *mesh_of(Manifold.cylinder(y_top - y + 4.0, 1.5, 1.5, 12)
+                                         .rotate((-90, 0, 0)).translate((sx * 27.5, y - 4.0, sz * 12.0)))))
+    i_box = len(out)
+    boxp, place, Tc = control_box()
+    out += boxp
     sock = place([[-CTRL_BOX[0] / 2 - 12.0, 0.0, -15.0]])[0]
     hubp = np.array([-MUX_BOX[0] / 2 - 4.0, y + 4.0, -10.0])
     mid = np.array([sock[0] * 0.5, max(y - 6.0, sock[1] + 10.0), sock[2] * 0.5])
@@ -302,6 +351,12 @@ def main():
     tmap = {t["pad"]: t for t in tiles}
     sizes = MT.disc_sizes()
     surf = Surface()
+    MT.SURF = surf
+    if os.path.exists(MT.HALL_FILE):          # Hall plan: piezo moved, sensors (as make_tiles.py)
+        hall = {h["pad"]: h for h in json.load(open(MT.HALL_FILE))}
+        for t in tiles:
+            h = hall[t["pad"]]
+            t["piezo"], t["piezo_size"], t["hall"] = h["piezo"], h["disc"], h["hall"]
     glb = trimesh.load(os.path.join(HERE, "print", "assembly", "assembly.glb"), process=False)
     parts = []          # (pad, ring, kind, n, count, V, F)
 
@@ -349,7 +404,7 @@ def main():
     for kind, V, F in hub_parts:
         add("", kind, V, F)
     for pad, core, V, F in wires:
-        kind = "wire_" + tmap[pad]["ring"] if core == "sig" else "wire_gnd"
+        kind = core if core.startswith(("ribbon", "pz")) else ("wire_" + tmap[pad]["ring"] if core == "sig" else "wire_gnd")
         parts.append((pad, tmap[pad]["ring"], kind, [0, 1, 0], 1, V, F))
     for kind, lst in scan_ghosts().items():
         for V, F in lst:
