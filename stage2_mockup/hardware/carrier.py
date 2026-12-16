@@ -31,6 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 TPU_T = 2.0          # TPU sheet under each tile
+D_SLOPE = 0.4        # the bowl's underside depth changes by at most this per mm of radius
 CARRIER_MIN = 6.0    # carrier thickness at its thinnest (under the deepest seat); every piece
                      # runs down to one common smooth underside, so joints always have this much face
 R_OUT = 244.3        # bowl and TPU fill run out to the wall's inside face (r 244.5, wall.py)
@@ -144,9 +145,12 @@ def bottom_depth(tiles, plans, seat):
         x, z = G[:, 0], -G[:, 1]
         y = O[1] + (seat[p] - (x - O[0]) * n[0] - (z - O[2]) * n[2]) / n[1]
         add(np.c_[x, y, z])
-    # running max over +-12 mm, so D changes gently, then the minimum thickness
+    # running max over +-12 mm, then slope-limited (D only ever grows, i.e. the bowl only gets
+    # thicker): no step steeper than D_SLOPE. 16 Dec: the plain running max left a 15 mm cliff
+    # at r ~118 (central -> outer seats), which stretched the splice plates and looked jagged.
     w = 6
-    D = np.array([dmax[max(0, i - w):i + w + 1].max() for i in range(len(rb))]) + CARRIER_MIN
+    D = np.array([dmax[max(0, i - w):i + w + 1].max() for i in range(len(rb))])
+    D = (D[None, :] - D_SLOPE * np.abs(rb[:, None] - rb[None, :])).max(axis=1) + CARRIER_MIN
     return lambda r: np.interp(r, rb, D), surf
 
 
@@ -214,7 +218,7 @@ def build(tiles, plans):
         _t0[0] = now
     Dfn, surf = bottom_depth(tiles, plans, seat)
     above_bottom = heightfield(underside(surf, Dfn), True)
-    below_surface = heightfield(lambda x, z: surf.y(x, z), False)
+    below_surface = heightfield(lambda x, z: rim_y(surf, x, z), False)   # smoothed past r 236: the raw scan edge is jagged (16 Dec: 6 mm spikes at the wall)
     keep_seat, keep_pad, holes, hole_col = {}, {}, {}, {}
     for p, t in tmap.items():
         L = plans[p]

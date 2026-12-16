@@ -45,8 +45,9 @@ from matplotlib.font_manager import FontProperties
 from matplotlib.textpath import TextPath
 from manifold3d import CrossSection, FillRule, JoinType, Manifold, OpType
 import trimesh
-from shapely.geometry import MultiPoint, Point, Polygon, box
+from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 from shapely.affinity import rotate as srotate, translate as stranslate
+from shapely.ops import nearest_points
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "print", "tiles")
@@ -133,7 +134,19 @@ HALL_POCKET_R = 3.7          # round counterbore, from the skin underside up to 
 HALL_SEAT = (4.4, 3.4, 1.7)  # rectangular seat for the TO-92 body (4.0 x 3.0-3.15 x 1.5-1.6): L, W, depth
 HALL_COVER = 1.0             # PLA left over the sensor's face
 HALL_HOLE_R = 2.6            # wire hole through the tile under each sensor
-HALL_BOSS_R = 4.4            # tile column round it (not where the hole drops into the cavity)
+HALL_BOSS_R = 4.4            # (old round column; now see hall_geom)
+# 16 Dec (owner: "don't just rely on glue"): each sensor is CLAMPED. A soft TPU keeper under the
+# sensor's back stands on the tile top and is squeezed KEEP_PRELOAD when the skin is screwed
+# down, holding the sensor up in its seat (glue only locates it). So the tile is solid under the
+# body, and the wire hole moves out under the bent legs, in a leg slot on ONE side of the seat
+# (the sensor fits one way round and can't slide into the slot: it is narrower than the body).
+# Each sensor's legs point whichever of 4 ways has most room (L["hall_ang"]).
+HALL_BODY = (4.0, 3.0, 1.55)  # DRV5055 LPG body: along the leg row, across it, thick
+LEG_SLOT = (3.4, 2.5)         # skin: slot for the bent legs beyond the seat: width, length
+HALL_WIRE = (2.0, 3.2, 3.3)   # tile: wire hole, a stadium: length along the leg row, width, centre offset
+HALL_COL = (5.0, 1.2)         # tile: column under body and hole: radius, centre offset toward the legs
+KEEP = (4.2, 3.2)             # TPU keeper footprint (in the seat, under the body)
+KEEP_PRELOAD = 0.3            # keeper squeeze when the skin is screwed down
 SKIN_SCREWS = {"outer": 5, "central": 4, "inner": 3}
 SCREW_BOSS_R = 3.6           # tile column under each skin screw
 SCREW_CLEAR = 2.4            # clearance hole through the tile (M2)
@@ -188,6 +201,50 @@ def slab(cs, z0, z1):
     if cs.is_empty():
         return Manifold()                      # extruding nothing is an invalid construction
     return cs.extrude(z1 - z0).translate((0, 0, z0))
+
+
+def hall_geom(q, ang):
+    """Plan shapes for one Hall sensor at q, legs toward -v rotated by ang (deg): seat, leg slot,
+    keeper, tile wire hole, tile column (CrossSections) and the hole as a shapely shape."""
+    q = np.asarray(q, float)
+    a = np.radians(ang)
+    R = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+    at = lambda u, v: q + R @ np.array([u, v])
+    hl, hw, _ = HALL_SEAT
+    ls_w, ls_l = LEG_SLOT
+    wl, ww, wo = HALL_WIRE
+    seat = cs_rect(q, hl, hw, ang)
+    slot = cs_rect(at(0, -(hw / 2 + ls_l / 2) + 0.01), ls_w, ls_l + 0.02, ang)
+    keep = cs_rect(q, KEEP[0], KEEP[1], ang)
+    hole = cs_seg(at(-wl / 2, -wo), at(wl / 2, -wo), ww)
+    hole = hole.offset(0, JoinType.Round)  # (cs_seg is square-ended; good enough as a slot)
+    col = cs_circle(at(0, -HALL_COL[1]), HALL_COL[0], 48)
+    hole_sh = LineString([tuple(at(-wl / 2, -wo)), tuple(at(wl / 2, -wo))]).buffer(ww / 2)
+    return dict(seat=seat, slot=slot, keep=keep, hole=hole, col=col, col_c=at(0, -HALL_COL[1]), hole_sh=hole_sh,
+                body_sh=sh_rect(tuple(q), hl, hw, ang))
+
+
+def hall_angles(L, lid):
+    """Pick each sensor's leg direction (0/90/180/270): the wire hole as far as it can be from the
+    cell edge, the piezo pocket, lid bosses and the other sensors."""
+    cell, pz = L["cell"], np.asarray(L["pz"])
+    pocket = Point(pz).buffer(L["disc_d"] / 2 + PIEZO_CLEAR)
+    bosses = [Point(b).buffer(LID_BOSS[0] / 2) for b in lid]
+    angs = []
+    for i, q in enumerate(L["hall"]):
+        others = [sh_rect(tuple(o), HALL_SEAT[0], HALL_SEAT[1], 0).buffer(1.0) for j, o in enumerate(L["hall"]) if j != i]
+        best = None
+        for ang in (0, 90, 180, 270):
+            g = hall_geom(q, ang)
+            h = g["hole_sh"].union(g["body_sh"])
+            d = min([cell.exterior.distance(h) if cell.contains(h) else -1.0, pocket.distance(g["hole_sh"])]
+                    + [b.distance(g["hole_sh"]) for b in bosses] + [o.distance(g["hole_sh"]) for o in others])
+            if best is None or d > best[0] + 1e-6:
+                best = (d, ang)
+        angs.append(best[1])
+        if best[0] < 0.8:
+            L["warn"].append(f"Hall at ({q[0]:.0f}, {q[1]:.0f}): wire hole only {best[0]:.1f} mm clear")
+    return angs
 
 
 def text_cs(s, size, c, ang=0.0, mirror=True):
@@ -419,10 +476,14 @@ def plan_fixings_hall(L, keep, hole, taken, lid, lid_uv, lid_h):
     cell, pz = L["cell"], np.asarray(L["pz"])
     sens = MultiPoint([tuple(q) for q in L["hall"]]) if L["hall"] else Point(1e6, 1e6)
     pocket = Point(pz).buffer(L["disc_d"] / 2 + PIEZO_CLEAR + 2.0)
-    for q in L["hall"]:       # a hole may cross the wire channel or joint notch (both empty); not a lid boss
-        if any(Point(q).distance(Point(b)) < HALL_HOLE_R + LID_BOSS[0] / 2 + 0.4 for b in lid):
+    L["hall_ang"] = hall_angles(L, lid)
+    holes_sh = [hall_geom(q, a)["hole_sh"] for q, a in zip(L["hall"], L["hall_ang"])]
+    for q, h in zip(L["hall"], holes_sh):   # a hole may cross the wire channel or joint notch (both empty); not a lid boss
+        if any(h.distance(Point(b)) < LID_BOSS[0] / 2 + 0.4 for b in lid):
             L["warn"].append(f"Hall hole at ({q[0]:.0f}, {q[1]:.0f}) cuts a lid screw boss")
     taken = taken.union(pocket).union(sens.buffer(SCREW_SENSOR_GAP))
+    for h in holes_sh:
+        taken = taken.union(h)
     ok = cell.buffer(-(SCREW_PILOT_D / 2 + 2.0)).difference(taken.buffer(SCREW_BOSS_R))
     cand = grid_in(ok, 1.0)
     th = np.full(len(cand), SKIN_MIN)
@@ -483,12 +544,28 @@ def build_tile(t, L):
         cols = cols + cs_circle(q, PIN_BOSS_R, 48)
     for q in F.get("screws", []):
         cols = cols + cs_circle(q, SCREW_BOSS_R, 48)
-    for q in L["hall"]:
-        if not L["cav_in"].contains(Point(q)):      # a hole over the cavity just drops into it
-            cols = cols + cs_circle(q, HALL_BOSS_R, 48)
+    for q, a in zip(L["hall"], L.get("hall_ang", [])):
+        cols = cols + hall_geom(q, a)["col"]        # solid under the keeper (over the cavity: its ceiling)
     lidb = CrossSection()
     for q in F["lid"]:
         lidb = lidb + cs_circle(q, LID_BOSS[0] / 2, 48)
+    # 16 Dec: a column standing clear of rim, spokes, hub and cavity wall printed as a loose ring;
+    # tie each such column to the nearest of them with a spoke-wide strip
+    frame_sh = Polygon()
+    for pp in ((rim + spokes + hub + cav_out) ^ cell).to_polygons():   # contours, holes included: even-odd
+        if len(pp) > 2:
+            frame_sh = frame_sh.symmetric_difference(Polygon(pp).buffer(0))
+    col_list = ([(q, L["mag_boss"]) for q in F["mags"] + F["clamps"]] + [(q, PIN_BOSS_R) for q in F["pins"]]
+                + [(q, SCREW_BOSS_R) for q in F.get("screws", [])]
+                + [(np.asarray(q) + hall_geom(q, a)["col_c"] - np.asarray(q), HALL_COL[0])
+                   for q, a in zip(L["hall"], L.get("hall_ang", []))])
+    for q, r in col_list:
+        c = Point(*q)
+        if not c.buffer(r).intersects(frame_sh):
+            f = nearest_points(frame_sh, c)[0]
+            d = np.array([f.x, f.y]) - np.asarray(q)
+            e = np.asarray(q) + d * (1 + 0.6 / max(np.hypot(*d), 1e-6))     # 0.6 mm into the frame
+            cols = cols + cs_seg(q, e, SPOKE_W)
     # each height band as one section, closed by +/-0.05 mm so features that only touch
     # (a column grazing a spoke) fuse into one clean outline; the bands overlap in z
     close = lambda cs: cs.offset(0.05, JoinType.Miter).offset(-0.05, JoinType.Miter) ^ cell
@@ -530,8 +607,8 @@ def build_tile(t, L):
     for q, b in zip(F.get("screws", []), F.get("bite", [])):
         solid = solid - slab(cs_circle(q, SCREW_CLEAR / 2, 24), -1, H + 1)
         solid = solid - slab(cs_circle(q, SCREW_HEAD / 2, 32), -1, H - (SCREW_L - b))   # floor = screw length - bite
-    for q in L["hall"]:
-        solid = solid - slab(cs_circle(q, HALL_HOLE_R, 32), -1, H + 1)
+    for q, a in zip(L["hall"], L.get("hall_ang", [])):
+        solid = solid - slab(hall_geom(q, a)["hole"], -1, H + 1)       # wires (and the 100 nF) under the legs
     for q in F["lid"]:
         solid = solid - slab(cs_circle(q, LID_BOSS[1] / 2, 24), -1, min(LID_BOSS[2], F["lid_h"] - 0.6))
     return solid
@@ -707,13 +784,18 @@ def skin_cuts(m, t, L):
         hl, hw, hd = HALL_SEAT
         ang = np.linspace(0, 2 * np.pi, 24, endpoint=False)
         L["hall_depth"] = []
-        for q in L["hall"]:
+        for q, a in zip(L["hall"], L["hall_ang"]):
             ring = np.vstack([q] + [q + HALL_POCKET_R * np.c_[np.cos(ang), np.sin(ang)]])
             top = float(np.min(L["skin_top"](ring)))               # PLA top over the pocket, thinnest
             ceil = top - HALL_COVER
-            m = m - slab(cs_rect(q, hl, hw, 0), -1, ceil)          # seat: the sensor's face meets its ceiling
-            m = m - slab(cs_circle(q, HALL_POCKET_R, 32), -1, max(ceil - hd, 0.4))   # counterbore for the leads
+            g = hall_geom(q, a)
+            m = m - slab(g["seat"], -1, ceil)                      # seat, full depth: the keeper goes in under the sensor
+            m = m - slab(g["slot"], -1, ceil)                      # leg slot on one side, narrower than the body
             L["hall_depth"].append(ceil)
+            k = ceil - HALL_BODY[2] + KEEP_PRELOAD
+            L.setdefault("keepers", []).append(k)
+            if k < 0.6:
+                L["warn"].append(f"Hall keeper at ({q[0]:.0f}, {q[1]:.0f}) only {k:.1f} mm tall")
     if L["label"] is not None:
         c, a, _, _, tsize = L["label"]
         m = m - slab(text_cs(t["pad"], tsize, c, a, mirror=True), -1, 0.4)
@@ -913,6 +995,17 @@ def main():
             sk_local, tilt, relief = build_skin(t, L, surf)
             sk, sdims = print_pose_keep(sk_local, m_angle)
             to_trimesh(sk).export(os.path.join(skin_dir, f"skin_{t['pad']}.3mf"))
+            if L.get("keepers"):
+                # TPU keepers, each at its sensor's place as seen from above (base = tile top on the bed)
+                kdir = os.path.join(HERE, "print", "hall_keepers")
+                os.makedirs(kdir, exist_ok=True)
+                ks = Manifold.batch_boolean([slab(hall_geom(q, a)["keep"], 0, max(k, 0.6))
+                                             for q, a, k in zip(L["hall"], L["hall_ang"], L["keepers"])], OpType.Add)
+                ks = ks.rotate((0, 0, m_angle))
+                lo = ks.bounding_box()
+                to_trimesh(ks.translate((-(lo[0] + lo[3]) / 2, -(lo[1] + lo[4]) / 2, 0))).export(
+                    os.path.join(kdir, f"keepers_{t['pad']}.3mf"))
+                fix_rows[-1] += "  keepers " + " ".join(f"{k:.1f}" for k in L["keepers"])
             fix_rows[-1] += (f"  skin: tilt {tilt:4.1f} deg, {SKIN_MIN:.1f}-{SKIN_MIN + relief:4.1f} mm thick, "
                              f"{sdims[0]:3.0f} x {sdims[1]:3.0f} mm, {sk.volume() / 1000:5.1f} cm3"
                              + (f", piezo pocket {L['piezo_pocket'][0]:4.1f} deep under {L['piezo_pocket'][1]:.1f} mm"

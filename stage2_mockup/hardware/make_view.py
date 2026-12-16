@@ -83,11 +83,15 @@ def small_parts(t, L, surf):
     out["lid"] = (lid, 1)
     if L.get("hall"):                       # Hall sensors in their skin pockets (face up, 1 mm under the top)
         hs = []
-        for q, ceil in zip(L["hall"], L.get("hall_depth", [])):
-            b = Manifold.cube((4.0, 3.0, 1.5)).translate((float(q[0]) - 2.0, float(q[1]) - 1.5, ceil - 1.5))
-            hs.append(b + cyl(q, 0.3, ceil - 4.0, ceil - 1.5, 8))
+        for q, a, ceil in zip(L["hall"], L["hall_ang"], L.get("hall_depth", [])):
+            b = Manifold.cube((4.0, 3.0, 1.5)).translate((-2.0, -1.5, ceil - 1.5)).rotate((0, 0, float(a)))
+            hs.append(b.translate((float(q[0]), float(q[1]), 0)))
         if hs:
             out["hall"] = (Manifold.batch_boolean(hs, __import__("manifold3d").OpType.Add), len(hs))
+        kp = [MT.slab(MT.hall_geom(q, a)["keep"], 0.0, ceil - MT.HALL_BODY[2])      # as squeezed
+              for q, a, ceil in zip(L["hall"], L["hall_ang"], L.get("hall_depth", []))]
+        if kp:
+            out["keeper"] = (Manifold.batch_boolean(kp, __import__("manifold3d").OpType.Add), len(kp))
         sc = []
         for q, b in zip(F.get("screws", []), F.get("bite", [])):
             h0 = b - MT.SCREW_L

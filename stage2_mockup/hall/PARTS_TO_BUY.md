@@ -1,4 +1,3 @@
-S1117
 # Stage 2 Hall sensing: parts to buy (16 Dec 2026)
 
 Links are **Amazon UK searches**, not fixed listings. Tick "Prime" or "Get it tomorrow" in the
@@ -12,7 +11,7 @@ inserts, heatshrink, flux pen, 1N4728/1N4148 etc. for the piezo circuits.
 
 | Part | Qty | Where |
 | --- | --- | --- |
-| DRV5055A1QLPG Hall sensor (TO-92) **ORDERED from Mouser, 16 Dec** | 5 | [Farnell](https://uk.farnell.com/search?st=DRV5055A1QLPG) · [RS](https://uk.rs-online.com/web/c/?searchTerm=DRV5055A1QLPG) · [Mouser](https://www.mouser.co.uk/c/?q=DRV5055A1QLPG) |
+| DRV5055A1QLPG Hall sensor (TO-92) | 5 | [Farnell](https://uk.farnell.com/search?st=DRV5055A1QLPG) · [RS](https://uk.rs-online.com/web/c/?searchTerm=DRV5055A1QLPG) · [Mouser](https://www.mouser.co.uk/c/?q=DRV5055A1QLPG) |
 | 5 × 10 mm N52 axial disc magnets | 1 pack | [Amazon](https://www.amazon.co.uk/s?k=5mm+x+10mm+N52+neodymium+cylinder+magnet) |
 | SS49E Hall sensors (optional, cheap, pin-compatible, 6× less sensitive) | 1 pack | [Amazon](https://www.amazon.co.uk/s?k=SS49E+hall+sensor) |
 
@@ -20,12 +19,12 @@ inserts, heatshrink, flux pen, 1N4728/1N4148 etc. for the piezo circuits.
 
 | Part | Qty | Where |
 | --- | --- | --- |
-| DRV5055A1QLPG **ORDERED from Mouser, 16 Dec** | 111 (101 + 10 spare; check the 100-off price break) | [Farnell](https://uk.farnell.com/search?st=DRV5055A1QLPG) · [RS](https://uk.rs-online.com/web/c/?searchTerm=DRV5055A1QLPG) · [Mouser](https://www.mouser.co.uk/c/?q=DRV5055A1QLPG) |
+| DRV5055A1QLPG | 111 (101 + 10 spare; check the 100-off price break) | [Farnell](https://uk.farnell.com/search?st=DRV5055A1QLPG) · [RS](https://uk.rs-online.com/web/c/?searchTerm=DRV5055A1QLPG) · [Mouser](https://www.mouser.co.uk/c/?q=DRV5055A1QLPG) |
 | 100 nF ceramic capacitors (104), leaded | 250 (202 used) | [Amazon](https://www.amazon.co.uk/s?k=100nF+104+ceramic+capacitor+pack+200) |
 | 1 kΩ resistors, 1/4 W | 150 (101 used) | [Amazon](https://www.amazon.co.uk/s?k=1k+ohm+resistor+1%2F4w+pack) |
 | 10 kΩ resistors | 4 (any pack) | [Amazon](https://www.amazon.co.uk/s?k=10k+ohm+resistor+1%2F4w+pack) |
 | CD74HC4067 16-channel mux breakout | 7 more (10 in all) | [Amazon](https://www.amazon.co.uk/s?k=CD74HC4067+16+channel+multiplexer+module) |
-| Stripboard 95 × 127 mm | pack of 5 (2 cards of 52 × 48 per board = 10) | [Amazon](https://www.amazon.co.uk/s?k=stripboard+95x127mm) |
+| Stripboard (e.g. 100 × 160 mm) | 3 boards (10 cards of 52 × 48) | [Amazon](https://www.amazon.co.uk/s?k=stripboard+100x160) |
 | AMS1117-3.3 regulator modules | 1 pack (2 used) | [Amazon](https://www.amazon.co.uk/s?k=AMS1117+3.3V+module) |
 | 5 V 2 A USB-C power supply | 1 | [Amazon](https://www.amazon.co.uk/s?k=5V+2A+USB-C+power+supply) |
 | USB-C breakout board (power in) | 1 pack | [Amazon](https://www.amazon.co.uk/s?k=USB-C+breakout+board+female) |

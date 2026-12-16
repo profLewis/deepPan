@@ -37,6 +37,9 @@ CLEAR = 3.4
 INSERT = (4.0, 5.0)        # M3 heat-set insert hole: diameter, depth
 KEEP = 9.0                 # plan clearance from wire holes, loops, ledge screws
 HUB_R = 42.0               # no plates or pins inside this plan radius (the hub is there)
+STEEP = 1.5                # a plate only where the underside under it nowhere slopes more than this
+                           # (16 Dec: the underside steps ~15 mm at r ~118; 4 plates there were
+                           # stretched up the step, one to 136 mm)
 
 
 def joints(cells):
@@ -128,28 +131,50 @@ def build(car, cells, under, avoid_xz):
             return False
         return not len(avoid) or np.min(np.hypot(*(avoid - xz).T)) > KEEP
 
-    def sites(ln, n, margin):
+    g = np.linspace(-1, 1, 9)
+    GU, GV = [a.ravel() for a in np.meshgrid(g, g)]
+
+    def flat(xz):
+        """No step in the underside under a plate's footprint (any orientation: a square round it).
+        Curved is fine (the plate's top is shaped to it); a cliff is not."""
+        rad = np.hypot(*PLATE) / 2 + 1.0
+        Y = under(xz[0] + rad * GU, xz[1] + rad * GV).reshape(9, 9)
+        h = 2 * rad / 8
+        return max(np.abs(np.diff(Y, axis=0)).max(), np.abs(np.diff(Y, axis=1)).max()) / h < STEEP
+
+    def sites(ln, n, margin, ok=clear, shifts=(0, 6, -6, 12, -12, 18, -18)):
         """n positions along the joint, shifted along it if a spot is blocked."""
         L = ln.length
         out = []
         for k in range(n):
             s0 = L * (k + 1) / (n + 1)
-            for ds in (0, 6, -6, 12, -12, 18, -18):
+            for ds in shifts:
                 s = s0 + ds
                 if margin <= s <= L - margin:
                     pt = np.array(ln.interpolate(s).coords[0])
-                    if clear(pt) and all(np.hypot(*(pt - o)) > 14 for o in out):
+                    if ok(pt) and all(np.hypot(*(pt - o)) > 14 for o in out):
                         out.append(pt)
                         break
         return out
 
     n_j = 0
+    short = []
+    placed = []                                    # plate centres on every joint so far
+    PLATE_SEP = np.hypot(*PLATE) - 3.0             # 16 Dec: plates on 2 joints meeting at a corner overlapped
+    plate_ok = lambda xz: clear(xz) and flat(xz) and all(np.hypot(*(xz - o)) > PLATE_SEP for o in placed)
+    plate_shifts = tuple(s for k in range(0, 61, 6) for s in ((k, -k) if k else (0,)))
     for p, q, ln in joints(cells):
         n_j += 1
         L = ln.length
         for kind, count, margin in (("plate", max(1, int(round(L / PLATE_EVERY))), PLATE[1] / 2 + 2),
                                     ("pin", 1 if L < SHORT else PIN_N, 6.0)):
-            for i, xz in enumerate(sites(ln, count, margin)):
+            at = (sites(ln, count, margin, plate_ok, plate_shifts) if kind == "plate"
+                  else sites(ln, count, margin))
+            if kind == "plate" and len(at) < count:
+                short.append(f"{p}-{q}")
+            if kind == "plate":
+                placed += at
+            for i, xz in enumerate(at):
                 s = ln.project(Point(*xz))
                 a = np.array(ln.interpolate(max(0, s - 2)).coords[0]); b = np.array(ln.interpolate(min(L, s + 2)).coords[0])
                 d = (b - a) / (np.linalg.norm(b - a) + 1e-9)
@@ -172,6 +197,8 @@ def build(car, cells, under, avoid_xz):
             car[p] = car[p] - Manifold.batch_boolean(cs, OpType.Add)
     print(f"  bowl joints: {n_j} joints, {len(plates)} splice plates ({4 * len(plates)} M3 screws + inserts), "
           f"{len(pins)} pins 3 x 12 mm")
+    if short:
+        print(f"  joints with fewer plates than their length calls for (no spot clear of wire holes, loops, ledge screws and slopes): {', '.join(short)}")
     return car, plates, pins
 
 

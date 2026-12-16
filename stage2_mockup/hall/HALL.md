@@ -51,13 +51,14 @@ No longer needed: the 700 6 × 2 mm skin magnets (PLAN.md parts list).
 ## The sensor in the pad (`../hardware/make_tiles.py`)
 
 - **Location hole, in the skin.** It's a blind pocket in the flat underside:
-  - a **rectangular seat** 4.4 × 3.4 × 1.7 mm at the top, which fixes the sensor's position and orientation;
+  - a **rectangular seat** 4.4 × 3.4 mm, the full depth of the pocket, which fixes the sensor's position;
   - **1.0 mm of PLA** left over the sensor's face (`HALL_COVER`), plus the 1.5 mm TPU top layer;
-  - a **7.4 mm round counterbore** below, for the bent leads and the 100 nF capacitor.
+  - a **leg slot** 3.4 mm wide on ONE side, for the bent legs. It's narrower than the 4.0 mm body, so the sensor fits only one way round and can't slide into it.
 
-  It's in the skin's bed face, so it prints without supports (a 4.4 mm bridge).
-- **Fitting a sensor.** Bend the 3 leads down 90° about 1 mm from the body, with the branded face up. Solder the 100 nF across VCC (1) and GND (2), then solder the 3 wires. Put a drop of CA in the seat and press the sensor up into it.
-- **Under it, in the tile.** A 5.2 mm hole takes the 3 wires down. The hole sits on its own column, or opens straight into the circuit cavity when it lies over it. The wires run along the tile underside into the cavity, like the piezo's.
+  It's in the skin's bed face, so it prints without supports.
+- **Clamped, not just glued (16 Dec).** A soft TPU **keeper** (4.2 × 3.2 mm, 0.8–7.1 mm tall to suit the skin's thickness there) sits in the seat under the sensor's back and stands on the tile top. Screwing the skin down squeezes it 0.3 mm, which holds the sensor up against the seat's ceiling. The glue only locates it. Keepers print in TPU from `print/hall_keepers/keepers_<pad>.3mf`, each at its sensor's place, so you can see which goes where.
+- **Fitting a sensor.** Bend the 3 leads down 90° about 1 mm from the body, with the branded face up. Solder the 100 nF across VCC (1) and GND (2) and the 3 wires, below the bend. Put a small drop of CA in the seat, press the sensor up into it with the legs in the slot, then push its keeper in under it.
+- **Under it, in the tile.** The tile is solid under the sensor body, as a column for the keeper to stand on. The wire hole (a 5.2 × 3.2 mm slot) is under the leg slot, so the capacitor and the 3 wires go down there. Each sensor's legs point whichever of 4 ways leaves the hole most room. The wires run along the tile underside into the cavity, like the piezo's. Every tile column is tied to a spoke or the rim, so none prints loose.
 - **The piezo moves off the centre** to make room: about 18 mm on the outer and central pads, 7–11 mm on the inner pads. It's still glued in its skin pocket, as before.
 - **Skins are screwed down.**
   - **Screws:** M2 × 6, from below through counterbored tile columns into pilots in the skin.
