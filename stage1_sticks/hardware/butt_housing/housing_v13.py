@@ -39,6 +39,7 @@ Z_BE = USB_OVER + PCB_L + 0.25    # 22.73 board pocket ends
 M3_CLEAR, M3_HEAD, M3_LEN = 3.3, 6.0, 12.0     # clearance hole; countersunk head dia (90 deg); length incl. head
 INS_HOLE, INS_L = 4.1, 4.0                     # M3 x 4 long x 5 OD brass insert (owner's): 4.1 hole
 INS_EXTRA = 1.0                                # hole deeper than the insert, for melt
+FLARE_R = 4.3                                  # post radius under the roof: head recess (3.1) + 1.2
 HEAD_SINK = 1.0                                # head top below the cover's surface
 POST_R1 = INS_HOLE / 2 + 1.0                   # part 1's post round the insert
 POST_R2 = 2.8                                  # the cover's post round the screw
@@ -219,7 +220,17 @@ def screw_post():
     # bridge from wall to wall, so the post isn't a 7 mm peg off the floor (Bambu: floating
     # cantilever). The leads pass above it (y > WEB_TOP).
     web = box(-20, 20, -20, WEB_TOP, z - POST_R1, z + POST_R1 + TEAR_CUT)
-    return p1 + p2 + web
+    # 16 Dec (first print): the head's recess (6.2 mm) was wider than the 5.6 mm post and cut the
+    # ~1 mm roof right through, leaving the post joined to the cover by a sliver: the screw clamped
+    # the post, not the cover. The post now flares at 45 deg to FLARE_R under the roof, so the
+    # recess and countersink sit in solid plastic merged with the roof (teardrops, so it prints).
+    y_top = top_y(0)
+    y0 = y_top - HEAD_SINK - (M3_HEAD / 2 + 0.1 - M3_CLEAR / 2) - (FLARE_R - POST_R2) - 0.4
+    slab_at = lambda r, y: _along_y(_tear(r, z, r * 0.415), y, y + 0.02)
+    flare = Manifold.batch_hull([slab_at(POST_R2, y0), slab_at(FLARE_R, y0 + (FLARE_R - POST_R2))])
+    flare += _along_y(_tear(FLARE_R, z, FLARE_R * 0.415), y0 + (FLARE_R - POST_R2), 10)
+    flare -= box(-BATT[0] / 2 - 0.3, BATT[0] / 2 + 0.3, FLAT - 1, FLAT + BATT[1] + 0.3, BATT_Z0 - 0.3, BATT_Z0 + BATT[2])
+    return p1 + p2 + web + flare
 
 
 def screw_cuts():
