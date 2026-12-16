@@ -223,24 +223,56 @@ def main():
     render(parts, h)
 
 
+def zbuffer(tm, size=900, elev=35, azim=-60, base=(0.62, 0.72, 0.86)):
+    """Shaded orthographic image of a mesh with a real depth buffer (matplotlib can't sort faces)."""
+    e, a = np.radians(elev), np.radians(azim)
+    view = np.array([np.cos(e) * np.cos(a), np.cos(e) * np.sin(a), np.sin(e)])   # towards the eye
+    right = np.array([-np.sin(a), np.cos(a), 0.0])
+    up = np.cross(view, right)
+    V = tm.vertices - tm.bounds.mean(axis=0)
+    P = np.stack([V @ right, V @ up, V @ view], axis=1)
+    span = np.abs(P[:, :2]).max() * 1.05
+    px = (P[:, 0] / span + 1) * size / 2
+    py = (1 - P[:, 1] / span) * size / 2
+    light = view * 0.6 + up * 0.5 + right * -0.3; light /= np.linalg.norm(light)
+    n = tm.face_normals
+    shade = 0.3 + 0.7 * np.abs(n @ light)
+    img = np.ones((size, size, 3)); depth = np.full((size, size), -np.inf)
+    for f, s_ in zip(tm.faces, shade):
+        x, y, z = px[f], py[f], P[f, 2]
+        x0, x1 = max(int(x.min()), 0), min(int(np.ceil(x.max())), size - 1)
+        y0, y1 = max(int(y.min()), 0), min(int(np.ceil(y.max())), size - 1)
+        if x1 < x0 or y1 < y0:
+            continue
+        gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        d = (y[1] - y[2]) * (x[0] - x[2]) + (x[2] - x[1]) * (y[0] - y[2])
+        if abs(d) < 1e-12:
+            continue
+        w0 = ((y[1] - y[2]) * (gx - x[2]) + (x[2] - x[1]) * (gy - y[2])) / d
+        w1 = ((y[2] - y[0]) * (gx - x[2]) + (x[0] - x[2]) * (gy - y[2])) / d
+        w2 = 1 - w0 - w1
+        m = (w0 >= -1e-6) & (w1 >= -1e-6) & (w2 >= -1e-6)
+        if not m.any():
+            continue
+        zz = w0 * z[0] + w1 * z[1] + w2 * z[2]
+        sub = depth[y0:y1 + 1, x0:x1 + 1]
+        m &= zz > sub
+        sub[m] = zz[m]
+        img[y0:y1 + 1, x0:x1 + 1][m] = np.clip(np.array(base) * s_ + 0.08, 0, 1)
+    return img
+
+
 def render(parts, hub):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
-    fig = plt.figure(figsize=(14, 6))
-    for k, (title, m) in enumerate([("mux sled H-O0 (Hall, outer pads O0-O2)", parts["H-O0"]),
-                                     ("mux sled P-O (piezo, outer ring)", parts["P-O"]), ("hub sled", hub)]):
-        ax = fig.add_subplot(1, 3, k + 1, projection="3d")
-        tm = to_trimesh(m)
-        ax.add_collection3d(Poly3DCollection(tm.vertices[tm.faces], facecolor="#c8d4e4", edgecolor="#55667744", lw=0.1))
-        lo, hi = tm.bounds
-        c, r = (lo + hi) / 2, (hi - lo).max() / 2
-        ax.set_xlim(c[0] - r, c[0] + r); ax.set_ylim(c[1] - r, c[1] + r); ax.set_zlim(c[2] - r / 2, c[2] + r / 2)
-        ax.view_init(35, -60); ax.set_title(title, fontsize=9); ax.set_axis_off()
+    fig, axs = plt.subplots(1, 3, figsize=(15, 5.4))
+    for ax, (title, m) in zip(axs, [("mux sled H-O0 (Hall, outer pads O0-O2)", parts["H-O0"]),
+                                    ("mux sled P-O (piezo, outer ring)", parts["P-O"]), ("hub sled", hub)]):
+        ax.imshow(zbuffer(to_trimesh(m))); ax.set_title(title, fontsize=10); ax.set_axis_off()
     fig.tight_layout()
     p = os.path.join(HERE, "renders", "mux_sleds.png")
-    fig.savefig(p, dpi=120)
+    fig.savefig(p, dpi=110)
     print(f"wrote {os.path.relpath(p, HERE)}")
 
 

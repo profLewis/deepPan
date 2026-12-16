@@ -808,7 +808,7 @@ def render_sections(tiles, plans, pads, path):
         t, L = tmap[pad], plans[pad]
         m = build_tile(t, L)
         H = L["H"]
-        zs = [(H - 0.1, "cardboard face: rim, hub, piezo seat, joint notch"),
+        zs = [(H - 0.1, "skin face: rim, piezo seat, Hall and screw holes"),
               (CAV_DEPTH + 0.3, "cavity ceiling: part troughs, wells, GND groove"),
               (1.3, "underside: cavity, post, wire channel, exits")]
         c = (L["pz"] + np.array([L["pose"]["x"], L["pose"]["y"]])) / 2
@@ -835,12 +835,15 @@ def render_sections(tiles, plans, pads, path):
                 ax.text(*q, "IN", fontsize=8, color="#c53030", ha="center", fontweight="bold")
                 q = tp(CAV[0] / 2 + 4, 0)
                 ax.text(*q, "OUT", fontsize=8, color="#c53030", ha="center", fontweight="bold")
-            ax.set_xlim(c[0] - 32, c[0] + 32)
-            ax.set_ylim(c[1] - 32, c[1] + 32)
+            (bx0, by0, _), (bx1, by1, _) = np.asarray(m.bounding_box()).reshape(2, 3)
+            half = max(bx1 - bx0, by1 - by0) / 2 + 3
+            cx, cy = (bx0 + bx1) / 2, (by0 + by1) / 2
+            ax.set_xlim(cx - half, cx + half)
+            ax.set_ylim(cy - half, cy + half)
             ax.set_aspect("equal")
             ax.set_title(f"{pad} ({'cavity under' if L['under'] else 'cavity beside'}), z = {z:.1f} mm: {lab}", fontsize=8.5)
             ax.grid(alpha=0.2)
-    fig.suptitle("Tile sections, seen from above through the cardboard (tan = solid; dashed = piezo disc)", fontsize=11)
+    fig.suptitle("Tile sections, seen from above (tan = solid, white = hole or window; dashed = piezo disc)", fontsize=11)
     fig.tight_layout()
     fig.savefig(path, dpi=110)
     plt.close(fig)
