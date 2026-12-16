@@ -66,6 +66,10 @@ PROCESSES = {
         "wall_loops": "4", "top_shell_layers": "6", "bottom_shell_layers": "5",
         "sparse_infill_density": "100%", "sparse_infill_pattern": "zig-zag", "brim_type": "no_brim",
         "curr_bed_type": "Textured PEI Plate"})),
+    # plain functional parts (mux sleds, hub sled): 0.20 mm layers, Textured PEI
+    "PLA parts": dict(base="0.20mm Standard @BBL X1C", set=dict(COMMON, **{
+        "wall_loops": "3", "top_shell_layers": "4", "bottom_shell_layers": "4",
+        "sparse_infill_density": "25%", "curr_bed_type": "Textured PEI Plate"})),
     # TPU 95A parts (stick end cap): solid-ish, slow
     "TPU": dict(base="0.20mm Standard @BBL X1C", set=dict(COMMON, **{
         "wall_loops": "3", "top_shell_layers": "5", "bottom_shell_layers": "4",
@@ -91,6 +95,16 @@ FILAMENTS = {
         "filament_max_volumetric_speed": ["6"]}),
 }
 BATCHES = {
+    "mux_sleds": [     # stage 2 with Hall sensors (16 Dec): one sled per mux (mux_sled.py)
+        ("PLA", "PLA parts", "PLA", [(f"print/mux_sleds/mux_sled_{n}.3mf", f"mux sled {n}") for n in
+                                     ("P-O", "P-C", "P-I", "H-O0", "H-O1", "H-O2", "H-O3", "H-C0", "H-C1", "H-C2")]),
+    ],
+    "hub_and_hall_test": [   # the Pico/regulator sled, and the Hall hole test pieces (hall_test.py)
+        ("PLA_hub", "PLA parts", "PLA", [("print/mux_sleds/hub_sled.3mf", "hub sled")]),
+        ("PLA_hall_test", "PLA fine", "PLA", [("print/hall_test/hall_test_skin_4.stl", "Hall test skin 4 mm"),
+                                              ("print/hall_test/hall_test_skin_10.stl", "Hall test skin 10 mm"),
+                                              ("print/hall_test/hall_test_tile.stl", "Hall test tile")]),
+    ],
     "first_batch": [   # one project file per filament: (suffix, process, filament, [(file, object name)])
         ("PLA", "PLA fine", "PLA", [("print/first_batch/fit_test.3mf", "fit test strip"),
                                     ("print/tiles/skins/skin_I3.3mf", "skin I3"),

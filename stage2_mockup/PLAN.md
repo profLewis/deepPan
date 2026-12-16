@@ -2,6 +2,15 @@
 
 **Decision:** skip the cardboard mock-up. Stage 2 is built on a **printed playing surface taken from the drum scan**, and every part designed for it carries over unchanged into the full model.
 
+**Hall sensors (16 Dec 2026): read [`hall/HALL.md`](hall/HALL.md) first.**
+- **Sensors:** every pad gets analog Hall sensors in pockets in its skin (101 in all), and each stick a tip magnet (right N out, left S out), so the hub knows which pad the stick was over when a piezo fired.
+- **What changes here:**
+  - the skins are **screwed** down, not held by magnets;
+  - the piezo moves off the pad centre;
+  - the hub has 10 muxes on mux sleds.
+
+  Where this plan and HALL.md disagree, HALL.md wins.
+
 **Design rule: every part prints flat without supports.** All curvature goes into upward-facing top surfaces. Anything that faces down is flat on the bed or a short bridge.
 
 ## The idea
@@ -81,7 +90,8 @@ Notes on the frame:
 
 **Skin to tile.**
 - **Location:** 2 loose **3 × 6 mm dowels** (spaced unevenly so a skin fits its own tile one way round): press fit in 3.2 × 4 mm holes in the tile's top face, slip fit in 3.4 × 2.4 mm holes in the skin's flat underside. Both sets of holes are in bed faces, so nothing needs support. Steel dowel pins, or printed 3 × 6 mm pins.
-- **Holding: magnets** (decided 4 Dec). 6 × 2 mm N35 disc magnets in matching pockets in the tile and in the skin:
+- **Holding: screws (16 Dec, with the Hall sensors; supersedes the magnets below).** M2 × 6 self-tappers, A2 stainless if possible, from below through counterbored tile columns into pilots in the skin. There are 5 per outer pad and 4 per central pad. The small inner pads take up to 3 (I0 none, I4 one: hot-glue dots at the rim). Each screw stays at least 7 mm from a sensor. Print the locating pins (or use brass), not steel. Details in `hall/HALL.md`.
+- ~~Holding: magnets~~ (decided 4 Dec, dropped 16 Dec: they would offset the Hall sensors and tug at the stick's tip magnet). 6 × 2 mm N35 disc magnets in matching pockets in the tile and in the skin:
   - **Spacing:** one pair about every 30 mm around the rim, at least 6 per pad: 6 on the inner pads, 7–10 on the central pads, about 13–16 on the outer pads (after P2 trims them).
   - **Clamping the piezo:** plus **2 pairs beside the piezo seat**, in the hub, so the skin is pulled down onto the disc's brass rim and the piezo stays clamped.
   - **Where they sit:** the rim is only 2.4 mm wide, so each tile magnet sits in an 8 mm round boss on the inside of the rim, running the full tile height. That's a column, so it prints without support.
@@ -149,9 +159,9 @@ Print notes:
 | Hanging strap | 2 (+1 spare) | Stainless steel straight mending plate, **150 × 25 × 2 mm**, with holes | Amazon UK: "stainless steel mending plate 150mm 25mm"; any hardware shop | Embedded upright in the wall at each hook. Measure yours before P5: the wall's slot and holes are drawn to it. Thicker (2.5–3 mm) is fine. |
 | Drill bit | 1 | 7 mm HSS (for steel) | Any hardware shop | Opens the plate's top hole for the hook (about 6 mm rod; the scan's holes are 6.5 mm) |
 | Strap bolts | 4 (+ spares) | M4 × 20 stainless, with nyloc nuts and washers | Accu, or Amazon UK: "M4 x 20 stainless bolts nyloc" | 2 per strap, through its foot into the frame |
-| Disc magnets | **about 700** (4 × 200) | 6 × 2 mm N35 neodymium discs | Amazon UK, or first4magnets.com (cheaper in bulk) | About 320 pairs: one every 30 mm round each rim plus 2 per piezo, with spares. Final count after P2 trims the outer pads. Superglue to set them. |
+| ~~Disc magnets~~ | ~~about 700~~ | ~~6 × 2 mm N35~~ | | **Not needed (16 Dec):** skins are screwed down with the Hall sensors. The Hall parts list is in `hall/HALL.md`. |
 | Locating dowels | 58 (+ spares) | 3 × 6 mm dowel pins, steel (or printed) | Accu, or Amazon UK: "3mm x 6mm dowel pins" | 2 per pad, skin to tile |
-| Lid screws | about 70 | M2 × 6 self-tapping (pan head, for plastic) | Accu, or Amazon UK: "M2 x 6 self tapping screws" | 2 per cavity lid, plus spares |
+| Lid and skin screws | about 200 | M2 × 6 self-tapping (pan head, for plastic), A2 stainless if possible | Accu, or Amazon UK: "M2 x 6 self tapping screws" | 2 per cavity lid, 3–5 per skin (16 Dec), 4 per mux sled card, plus spares |
 | Glue | 1 each | Araldite (2-part epoxy); CA (superglue) or contact adhesive for TPU | Any hardware shop | Epoxy where needed in the wall; CA or contact adhesive for the TPU pads and magnets |
 | Wall and bottom screws | about 40 | M3 × 10 countersunk, plus heat-set inserts M3 × 5 | Accu, or Amazon UK | Wall-segment joints, ribs into the wall, bottom plate. Final counts in P5. |
 
@@ -165,6 +175,7 @@ Electronics parts are in [README.md](README.md) and CLAUDE.md.
 | P2 | Re-tessellate on the real surface: map the groove cells onto it; per pad, the best-fit plane, outline and piezo point (the pad centroid on the surface, projected) | `tiles3d.json` |
 | P3 | Tiles: `make_tiles.py` with the new outlines (magnets, pins, lid screws and the circuit-on-lid are in already; first batch = I3, `print/first_batch/`), M2 screw bosses for the lids. Checks: no supports, fits the bed, sections | `print/tiles3d/` |
 | P4 | Pad skins: flat underside on the pad's plane, top from the scan, 2 mm minimum. Checks: fits the bed, no overhangs | `print/skins/` |
+| P3h/P4h | **Hall regeneration (16 Dec).** `hall/hall_layout.py` places the sensors and the piezo per pad (`hardware/hall_sensors.json`), then `make_tiles.py` builds:<br>• **in the skins:** sensor pockets and screw pilots;<br>• **in the tiles:** wire holes, screw columns and no magnets.<br>Placement rules:<br>• a sensor at the pad centre (inner pads: as near as the piezo allows);<br>• ring sensors at about 27 mm (outer, 4) and 18 mm (central, 2);<br>• sensors at least 10 mm apart, at least 1.2 mm of skin from the piezo pocket, and clear of the rim, the cavity box and its lid bosses (a hole may drop into the cavity);<br>• the piezo as near the centre as fits;<br>• screws only where the skin is at least 3.3 mm thick, at least 7 mm from sensors.<br>Bench test first: `hall/HALL.md` step H1 | `print/tiles3d/`, `print/skins/` |
 | P5 | Frame and body: ribs, ring arcs, brackets and TPU pads; wall segments (upright, dovetails, rib slots, rim lip, 2 hanging-strap pads at O3 and O9); bottom plate sectors with the Pico and mux mounts | `print/frame/`, `print/wall/`, `print/bottom/` |
 | P6 | Test print: O3, C3 and I1 (skin, tile, lid) and one frame segment. Tap test: signal, and crosstalk O3 to C3 | Results in `results/` |
 | P7 | Full print and assembly, then the stage 2 electronics and milestones as before | |

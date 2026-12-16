@@ -95,6 +95,28 @@ The owner's brief is in `stage1_sticks/hardware/butt_housing/BRIEF.md` (verbatim
   countersunk. Metal 3 mm pins rejected: printed pins `pins_v12.stl` (ends follow the oval, flat down).
 - **Firmware brief:** BLE MIDI, `TenorStick-L` note 60 / `-R` note 62, accel +-16 g at 833 Hz, gyro off, 2.8 g trigger, 3.5 ms peak window -> velocity 20-127, 35 ms lockout, Note Off at 25 ms. Not written yet; gyro off conflicts with note-by-orientation (fine for a single-note trigger stick).
 
+## Hall sensors in stage 2 (16 Dec 2026)
+
+Owner's brief: Hall sensors in every pad plus a magnet in each stick tip, which tells which pad was hit (rejects piezo crosstalk) and which hand. The design is in `stage2_mockup/hall/HALL.md`.
+- **Decided (owner):** 101 DRV5055A1 sensors. Each pad has one at the centre; outer pads add a ring of 4, central pads a ring of 2.
+- **Skins:** screwed down with M2 × 6 self-tappers. There are NO skin magnets any more (they offset the sensors).
+- **Location hole:** a blind pocket in the skin underside with a 4.4 × 3.4 mm seat, leaving 1.0 mm of PLA plus the TPU top over the sensor. A 5.2 mm wire hole runs through the tile under it.
+- **Piezo:** moved off the centre to make room (`hall_sensors.json`, used by `make_tiles.py`).
+- **Hub:** 10 CD74HC4067 muxes.
+  - Piezos alone on ADC0 (GP26). The Hall outputs would charge the peak-hold caps through a shared line.
+  - Outer Halls on ADC1 (GP27); central and inner Halls on ADC2 (GP28).
+  - S0–S3 on GP10–13; EN0–EN3 on GP14–17.
+  - Every Hall channel has an RC filter (1 kΩ / 100 nF) on stripboard filter cards in printed mux sleds (`hardware/mux_sled.py`).
+  - Two AMS1117 rails, about 0.6 A in all, so a 5 V 2 A supply.
+- **Stick tips:** 5 × 10 mm N52 magnets, right stick N out, left stick S out.
+- **Model findings:**
+  - a sensor sees the tip only within about 15–20 mm;
+  - polarity is reliable only right over a sensor, so the IMU stays the main source for which hand;
+  - predicted hit detection about 87% (simulated).
+- **Next:** bench test H1 with `print/hub_and_hall_test/` before buying sensors.
+- **Pre-existing:** I0 and I4 have no room for lid bosses.
+- **Firmware:** not written.
+
 ## Next steps
 
 0a. **Tiles print flipped (4 Dec, after the first ePLA-LW tile I3 sagged in its cavity bridge):** skin face on the bed, cavity up; spokes full height, 3 × 6 mm dowels instead of printed pins, no underside label tab. `first_batch_ePLA-LW.3mf` was removed because it held the old tile: rebuild it with `python make_bambu.py first_batch` (needs Bambu Studio, Mac only).

@@ -121,6 +121,32 @@ PIEZO_T = 0.6           # disc thickness, brass + ceramic (placeholder: measure)
 PIEZO_CLEAR = 0.2       # pocket radius = disc radius + this (snug, for gluing)
 SURFACE = os.path.join(HERE, "surface.npz")   # playing surface from scan_surface.py (drum frame)
 
+# Hall sensors (16 Dec 2026, ../hall/HALL.md): where they go comes from hall_sensors.json
+# (../hall/hall_layout.py). Each is a TO-92 Hall sensor (DRV5055A1, or SS49E) glued flat, branded
+# face up, into a pocket in the skin's underside: a round counterbore for the bent leads, then a
+# rectangular seat that fixes the sensor's position and leaves HALL_COVER of PLA over it (plus
+# the TPU top layer). Its 3 wires drop through a hole in the tile to the cavity. With Hall sensors
+# the skins carry NO magnets (they would offset the sensors and tug at the stick's tip magnet):
+# each skin is screwed down from below, M2 x 6 self-tappers through the tile into the skin.
+HALL_FILE = os.path.join(HERE, "hall_sensors.json")
+HALL_POCKET_R = 3.7          # round counterbore, from the skin underside up to the seat
+HALL_SEAT = (4.4, 3.4, 1.7)  # rectangular seat for the TO-92 body (4.0 x 3.0-3.15 x 1.5-1.6): L, W, depth
+HALL_COVER = 1.0             # PLA left over the sensor's face
+HALL_HOLE_R = 2.6            # wire hole through the tile under each sensor
+HALL_BOSS_R = 4.4            # tile column round it (not where the hole drops into the cavity)
+SKIN_SCREWS = {"outer": 5, "central": 4, "inner": 3}
+SCREW_BOSS_R = 3.6           # tile column under each skin screw
+SCREW_CLEAR = 2.4            # clearance hole through the tile (M2)
+SCREW_HEAD = 4.4             # head counterbore from the tile underside ...
+SCREW_L = 6.0                # M2 x 6 pan-head self-tappers (in hand)
+SCREW_BITE = (2.5, 4.0)      # thread into the skin: at least, at most. The tile's counterbore sets the
+                             # floor under the head to SCREW_L - bite, so the tip stops ...
+SCREW_SKIN_LEFT = 0.8        # ... this far under the playing face (thin central and inner skins)
+SCREW_PILOT_D = 1.6          # pilot in the skin's underside
+SCREW_SENSOR_GAP = 7.0       # screws and dowels this far (centre to centre) from any Hall sensor: use
+                             # A2 stainless (barely magnetic) or brass where you can; steel bends the field
+SURF = None                  # the playing surface, set in main() (screws need the skin's thickness)
+
 
 def disc_sizes():
     """[disc, ceramic] diameters for 'large' and 'small' from piezo_mount.scad."""
@@ -204,7 +230,7 @@ def plan_tile(t, sizes):
     pad_c = np.array(t["piezo"])
     inner_rim = cell.buffer(-RIM_W)
     size, pz = None, None
-    for name in ("large", "small"):
+    for name in ((t["piezo_size"],) if "piezo_size" in t else ("large", "small")):
         seat = (sizes[name][0] + SEAT_CLEAR) / 2
         best = None
         for dx in np.arange(-MAX_OFFSET, MAX_OFFSET + 0.01, 0.5):
@@ -287,7 +313,8 @@ def plan_tile(t, sizes):
              wire_path=wire_path, slot=slot, jdir=jdir, label=label, warn=warn,
              mag=MAG_SMALL if t["ring"] in SMALL_MAG_RINGS else MAG,
              mag_boss=MAG_SMALL_BOSS_R if t["ring"] in SMALL_MAG_RINGS else MAG_BOSS_R,
-             H=H_UNDER if under else H_BESIDE)
+             H=H_UNDER if under else H_BESIDE,
+             hall=[np.asarray(q, float) for q in t.get("hall", [])], ring=t["ring"], frame=t.get("frame"))
     L["fix"] = plan_fixings(L)
     return L
 
@@ -357,6 +384,8 @@ def plan_fixings(L):
     taken = L["cav_out"].buffer(0.4).union(keep).union(hole)
     for q in lid:
         taken = taken.union(Point(q).buffer(r + 0.4))
+    if L["hall"]:
+        return plan_fixings_hall(L, keep, hole, taken, lid, lid_uv, lid_h)
     MAG, MAG_BOSS_R = L["mag"], L["mag_boss"]
     pr = MAG[0] / 2 + 0.8                                            # pocket + wall
     ok_mag = cell.buffer(-pr).difference(Point(pz).buffer(L["seat_r"] + pr)).difference(taken.buffer(MAG_BOSS_R - pr + 0.4))
@@ -381,6 +410,40 @@ def plan_fixings(L):
     if len(pins) < 2:
         L["warn"].append("fewer than 2 locating pins")
     return dict(lid=lid, lid_uv=lid_uv, lid_h=lid_h, clamps=clamps, mags=mags, pins=pins)
+
+
+def plan_fixings_hall(L, keep, hole, taken, lid, lid_uv, lid_h):
+    """Hall tiles: no magnets. Skin screws (SKIN_SCREWS per pad) where the skin is thick enough,
+    spread out, clear of the sensors, the piezo and the cavity; then the 2 locating pins (print
+    them, or use brass: steel is kept SCREW_SENSOR_GAP from the sensors too)."""
+    cell, pz = L["cell"], np.asarray(L["pz"])
+    sens = MultiPoint([tuple(q) for q in L["hall"]]) if L["hall"] else Point(1e6, 1e6)
+    pocket = Point(pz).buffer(L["disc_d"] / 2 + PIEZO_CLEAR + 2.0)
+    for q in L["hall"]:       # a hole may cross the wire channel or joint notch (both empty); not a lid boss
+        if any(Point(q).distance(Point(b)) < HALL_HOLE_R + LID_BOSS[0] / 2 + 0.4 for b in lid):
+            L["warn"].append(f"Hall hole at ({q[0]:.0f}, {q[1]:.0f}) cuts a lid screw boss")
+    taken = taken.union(pocket).union(sens.buffer(SCREW_SENSOR_GAP))
+    ok = cell.buffer(-(SCREW_PILOT_D / 2 + 2.0)).difference(taken.buffer(SCREW_BOSS_R))
+    cand = grid_in(ok, 1.0)
+    th = np.full(len(cand), SKIN_MIN)
+    if SURF is not None and L["frame"] is not None and len(cand):
+        from surface_cells import height_on_normal, OVERLAY_T
+        th = np.nan_to_num(height_on_normal(SURF, L["frame"], cand[:, 0], cand[:, 1]) - OVERLAY_T, nan=0.0)
+    keep_c = th >= SCREW_BITE[0] + SCREW_SKIN_LEFT
+    cand, th = cand[keep_c], th[keep_c]
+    n = SKIN_SCREWS[L["ring"]]
+    screws = fps(cand, n, 12.0 if L["ring"] != "inner" else 8.0)
+    bite = [float(np.clip(th[np.argmin(np.hypot(*(cand - q).T))] - SCREW_SKIN_LEFT, *SCREW_BITE)) for q in screws]
+    if len(screws) < n:
+        L["warn"].append(f"only {len(screws)} of {n} skin screws fit")
+    taken2 = taken
+    for q in screws:
+        taken2 = taken2.union(Point(q).buffer(SCREW_BOSS_R + 0.4))
+    ok_pin = cell.buffer(-(PIN[0] / 2 + 1.0)).difference(taken2.buffer(PIN_BOSS_R))
+    pins = fps(grid_in(ok_pin), 2, 10.0)
+    if len(pins) < 2:
+        L["warn"].append("fewer than 2 locating pins")
+    return dict(lid=lid, lid_uv=lid_uv, lid_h=lid_h, clamps=[], mags=[], pins=pins, screws=screws, bite=bite)
 
 
 def circuit_cuts():
@@ -418,6 +481,11 @@ def build_tile(t, L):
         cols = cols + cs_circle(q, L["mag_boss"], 48)
     for q in F["pins"]:
         cols = cols + cs_circle(q, PIN_BOSS_R, 48)
+    for q in F.get("screws", []):
+        cols = cols + cs_circle(q, SCREW_BOSS_R, 48)
+    for q in L["hall"]:
+        if not L["cav_in"].contains(Point(q)):      # a hole over the cavity just drops into it
+            cols = cols + cs_circle(q, HALL_BOSS_R, 48)
     lidb = CrossSection()
     for q in F["lid"]:
         lidb = lidb + cs_circle(q, LID_BOSS[0] / 2, 48)
@@ -459,6 +527,11 @@ def build_tile(t, L):
         solid = solid - slab(cs_circle(q, L["mag"][0] / 2, 48), H - L["mag"][1], H + 1)
     for q in F["pins"]:
         solid = solid - slab(cs_circle(q, DOWEL_HOLE[0] / 2, 32), H - DOWEL_HOLE[1], H + 1)
+    for q, b in zip(F.get("screws", []), F.get("bite", [])):
+        solid = solid - slab(cs_circle(q, SCREW_CLEAR / 2, 24), -1, H + 1)
+        solid = solid - slab(cs_circle(q, SCREW_HEAD / 2, 32), -1, H - (SCREW_L - b))   # floor = screw length - bite
+    for q in L["hall"]:
+        solid = solid - slab(cs_circle(q, HALL_HOLE_R, 32), -1, H + 1)
     for q in F["lid"]:
         solid = solid - slab(cs_circle(q, LID_BOSS[1] / 2, 24), -1, min(LID_BOSS[2], F["lid_h"] - 0.6))
     return solid
@@ -628,6 +701,19 @@ def skin_cuts(m, t, L):
         m = m - slab(cs_circle(q, L["mag"][0] / 2, 48), -1, L["mag"][1])
     for q in F["pins"]:
         m = m - slab(cs_circle(q, PIN_HOLE[0] / 2, 32), -1, PIN_HOLE[1])
+    for q, b in zip(F.get("screws", []), F.get("bite", [])):
+        m = m - slab(cs_circle(q, SCREW_PILOT_D / 2, 16), -1, b + 0.3)
+    if L["hall"] and "skin_top" in L:
+        hl, hw, hd = HALL_SEAT
+        ang = np.linspace(0, 2 * np.pi, 24, endpoint=False)
+        L["hall_depth"] = []
+        for q in L["hall"]:
+            ring = np.vstack([q] + [q + HALL_POCKET_R * np.c_[np.cos(ang), np.sin(ang)]])
+            top = float(np.min(L["skin_top"](ring)))               # PLA top over the pocket, thinnest
+            ceil = top - HALL_COVER
+            m = m - slab(cs_rect(q, hl, hw, 0), -1, ceil)          # seat: the sensor's face meets its ceiling
+            m = m - slab(cs_circle(q, HALL_POCKET_R, 32), -1, max(ceil - hd, 0.4))   # counterbore for the leads
+            L["hall_depth"].append(ceil)
     if L["label"] is not None:
         c, a, _, _, tsize = L["label"]
         m = m - slab(text_cs(t["pad"], tsize, c, a, mirror=True), -1, 0.4)
@@ -786,6 +872,16 @@ def main():
     print(f"tiles from {'tiles3d.json (true surface, P2)' if mode3d else 'tiles.json (plan)'} -> {os.path.relpath(OUT, HERE)}")
     parts = {}          # pad -> (tile, skin) in the pad's own frame, for the assembly
     fix_rows = []
+    global SURF
+    if mode3d:
+        SURF = surf
+    if mode3d and os.path.exists(HALL_FILE) and "--no-hall" not in sys.argv:
+        hall = {h["pad"]: h for h in json.load(open(HALL_FILE))}
+        for t in tiles:
+            h = hall[t["pad"]]
+            t["piezo"], t["piezo_size"], t["hall"] = h["piezo"], h["disc"], h["hall"]
+        print(f"Hall sensors from {os.path.basename(HALL_FILE)}: {sum(len(h['hall']) for h in hall.values())}, "
+              "skins screwed down (no magnets)")
     plans = {t["pad"]: plan_tile(t, sizes) for t in tiles}
     print(f"discs: large {sizes['large'][0]} mm, small {sizes['small'][0]} mm (from piezo_mount.scad)")
     print(f"{'pad':4s} {'disc':4s} {'cavity':6s} {'H':>4s} {'print L x W':>13s} {'cm3':>5s} {'g PLA':>6s}  notes")
@@ -806,7 +902,10 @@ def main():
         print(f"{t['pad']:4s} {L['disc_d']:4.0f} {'under' if L['under'] else 'beside':6s} {L['H']:4.1f} {dims[0]:6.0f} x {dims[1]:4.0f} {vol:5.1f} {vol * PLA_DENSITY:6.1f}  {'; '.join(notes)}")
         to_trimesh(build_lid(t["pad"], L)).export(os.path.join(OUT, "lids", f"lid_{t['pad']}.3mf"))
         F = L["fix"]
-        fix_rows.append(f"{t['pad']:4s} rim magnets {len(F['mags']):2d}  clamp {len(F['clamps'])}  pins {len(F['pins'])}  lid screws {len(F['lid'])}")
+        if L["hall"]:
+            fix_rows.append(f"{t['pad']:4s} Hall {len(L['hall'])}  skin screws {len(F['screws'])}  pins {len(F['pins'])}  lid screws {len(F['lid'])}")
+        else:
+            fix_rows.append(f"{t['pad']:4s} rim magnets {len(F['mags']):2d}  clamp {len(F['clamps'])}  pins {len(F['pins'])}  lid screws {len(F['lid'])}")
         if surf is not None and (mode3d or t["ring"] == "inner"):
             sk_local, tilt, relief = build_skin(t, L, surf)
             sk, sdims = print_pose_keep(sk_local, m_angle)

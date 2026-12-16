@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Wiring diagrams for the stage 2 Hall + piezo pad controller (16 Dec 2026).
+
+    python hall_circuit.py   # hall_pad_wiring.png, hall_hub_wiring.png
+"""
+import os
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.patches import FancyBboxPatch
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+COL = {"3v3h": "#c03030", "gnd": "#222222", "sig": "#2060c0", "pz": "#c08000", "ctl": "#30a060", "5v": "#e07000"}
+
+
+def box(ax, x, y, w, h, text, fc="#f2f2f2", ec="#444", fs=8, bold=False):
+    ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.02,rounding_size=0.15", fc=fc, ec=ec, lw=1))
+    ax.text(x + w / 2, y + h / 2, text, ha="center", va="center", fontsize=fs, weight="bold" if bold else None)
+
+
+def wire(ax, pts, c, lw=1.4, label=None, lx=None, ly=None, fs=7):
+    xs, ys = zip(*pts)
+    ax.plot(xs, ys, color=c, lw=lw, solid_capstyle="round")
+    if label:
+        ax.text(lx if lx is not None else xs[0], ly if ly is not None else ys[0] + 0.12, label, color=c, fontsize=fs)
+
+
+def pad_figure():
+    fig, ax = plt.subplots(figsize=(13, 7.2))
+    ax.set_xlim(0, 13); ax.set_ylim(0, 7.2); ax.axis("off")
+    ax.set_title("One pad (outer pads: 5 Hall sensors H0-H4; central 3; inner 1). Everything left of the "
+                 "dashed line is in the pad; right of it, the hub.", fontsize=10)
+    # skin + sensors
+    box(ax, 0.2, 5.4, 4.6, 1.5, "SKIN (PLA, TPU top)\nsensor pocket under each Hall position:\n"
+        "seat 4.4 x 3.4 mm, 1.0 mm PLA over the sensor", fc="#f4efe6", fs=8)
+    for k in range(3):
+        x = 0.6 + k * 1.4
+        box(ax, x, 3.9, 1.1, 1.0, f"H{k}\nDRV5055A1\nTO-92", fc="#ffd8d0", fs=7)
+        ax.text(x + 0.55, 3.72, "1 VCC  2 GND  3 OUT", ha="center", fontsize=5.5)
+        ax.text(x + 0.55, 5.05, "100 nF across\nVCC-GND at the legs", ha="center", fontsize=5.5, color="#555")
+    ax.text(4.75, 4.4, "...", fontsize=14)
+    # piezo
+    box(ax, 0.6, 1.0, 1.6, 1.0, "piezo disc\n27 mm (20 inner)\nglued in skin", fc="#f3e1a8", fs=7)
+    # lid board
+    box(ax, 5.4, 0.6, 3.4, 5.0, "", fc="#e8eef6", ec="#506080")
+    ax.text(7.1, 5.35, "LID BOARD (tile cavity)", ha="center", fontsize=8, weight="bold")
+    ax.text(7.1, 4.9, "3V3H bus      GND bus", ha="center", fontsize=7)
+    ax.text(7.1, 1.85, "piezo peak-hold (unchanged):\n1 kOhm, 1N4728 zener, 1N4148,\n10 nF || 1 MOhm", ha="center", fontsize=7)
+    # wires sensor -> lid
+    for k in range(3):
+        x = 0.6 + k * 1.4
+        wire(ax, [(x + 0.25, 3.9), (x + 0.25, 3.45 - k * 0.1), (5.4, 3.45 - k * 0.1)], COL["3v3h"], lw=1)   # pin 1 VCC
+        wire(ax, [(x + 0.55, 3.9), (x + 0.55, 3.05 - k * 0.1), (5.4, 3.05 - k * 0.1)], COL["gnd"], lw=1)    # pin 2 GND
+        wire(ax, [(x + 0.85, 3.9), (x + 0.85, 2.65 - k * 0.1), (5.4, 2.65 - k * 0.1)], COL["sig"])          # pin 3 OUT
+    ax.text(0.3, 2.25, "3 x 30 AWG per sensor (VCC red, GND black, OUT blue), down the tile's 5.2 mm hole", fontsize=7, color="#555")
+    wire(ax, [(2.2, 1.5), (5.4, 1.5)], COL["pz"], label="red", lx=2.5, ly=1.6)
+    wire(ax, [(2.2, 1.2), (5.4, 1.2)], COL["gnd"], label="black", lx=2.5, ly=0.9)
+    # ribbon
+    pins = [("1", "3V3H", "3v3h"), ("2", "GND", "gnd"), ("3", "H0", "sig"), ("4", "H1", "sig"), ("5", "H2", "sig"),
+            ("6", "H3", "sig"), ("7", "H4", "sig"), ("8", "GND", "gnd"), ("9", "PZ (node B)", "pz"), ("10", "GND", "gnd")]
+    ax.text(9.95, 6.55, "10-way ribbon, pad to hub\n(28 AWG; soldered at the lid)", ha="center", fontsize=8, weight="bold")
+    for i, (n, s, c) in enumerate(pins):
+        y = 6.0 - i * 0.52
+        wire(ax, [(8.8, y), (11.0, y)], COL[c], lw=1.8)
+        ax.text(9.0, y + 0.08, f"{n}  {s}", fontsize=7, color=COL[c])
+    ax.plot([11.2, 11.2], [0.3, 7.0], "k--", lw=0.8)
+    # hub end
+    box(ax, 11.4, 4.4, 1.5, 1.6, "Hall sled\nRC filter per\nchannel:\n1 kOhm series,\n100 nF to GND\n-> mux Cn", fc="#dff0e4", fs=6.5)
+    box(ax, 11.4, 1.4, 1.5, 1.3, "piezo sled\nPZ -> mux Cn\n(no filter: the\n10 nF holds it)", fc="#fbefd0", fs=6.5)
+    box(ax, 11.4, 2.9, 1.5, 1.2, "hub sled\nbus card:\n3V3H_A or _B,\nGND", fc="#f6d6d6", fs=6.5)
+    ax.text(0.2, 0.25, "Sensor face: branded side up, toward the stick. DRV5055: B > 0 (output rises) for a SOUTH pole at the "
+            "branded face. Right stick N-out reads DOWN, left stick S-out reads UP (the firmware learns the sign).",
+            fontsize=7.5)
+    fig.savefig(os.path.join(HERE, "hall_pad_wiring.png"), dpi=130, bbox_inches="tight")
+
+
+def hub_figure():
+    fig, ax = plt.subplots(figsize=(13, 8))
+    ax.set_xlim(0, 13); ax.set_ylim(-0.3, 8); ax.axis("off")
+    ax.set_title("Hub: Pico 2, 10 x CD74HC4067 on 3 ADC lines, 2 Hall supply rails", fontsize=11)
+    box(ax, 0.2, 6.7, 1.8, 0.9, "5 V 2 A supply\n(USB-C brick)", fc="#ffe6cc")
+    box(ax, 2.6, 7.3, 2.6, 0.55, "AMS1117-3.3 A -> 3V3H_A (outer pads, 60 sensors)", fc="#f6d6d6", fs=6.5)
+    box(ax, 2.6, 6.65, 2.6, 0.55, "AMS1117-3.3 B -> 3V3H_B (central + inner, 41)", fc="#f6d6d6", fs=6.5)
+    wire(ax, [(2.0, 7.15), (2.6, 7.57)], COL["5v"]); wire(ax, [(2.0, 7.15), (2.6, 6.92)], COL["5v"])
+    box(ax, 0.2, 2.2, 2.6, 3.6, "PICO 2\n\nGP10-13: S0-S3 (all muxes)\nGP14: EN0  GP15: EN1\nGP16: EN2  GP17: EN3\n"
+        "GP26 ADC0: piezo line\nGP27 ADC1: Hall outer line\nGP28 ADC2: Hall C+I line\n\n3V3(OUT): mux VCC\nVSYS <- 5 V via 1N5817\n"
+        "USB: MIDI + serial to the computer\nGP0/GP1 UART: spare (ESB radio XIAO)", fc="#e3ecfa", fs=7)
+    wire(ax, [(1.1, 6.7), (1.1, 5.8)], COL["5v"], label=" 5 V -> 1N5817 -> VSYS", lx=1.15, ly=6.2)
+    lines = [("ADC0 GP26  (piezo)", ["P-O\nEN0\nO0-O11", "P-C\nEN1\nC0-C11", "P-I\nEN2\nI0-I4"], COL["pz"], 5.4),
+             ("ADC1 GP27  (Hall, outer)", ["H-O0\nEN0\nO0-O2", "H-O1\nEN1\nO3-O5", "H-O2\nEN2\nO6-O8", "H-O3\nEN3\nO9-O11"], COL["sig"], 3.6),
+             ("ADC2 GP28  (Hall, central + inner)", ["H-C0\nEN0\nC0-C4", "H-C1\nEN1\nC5-C9", "H-C2\nEN2\nC10 C11\nI0-I4"], COL["sig"], 1.8)]
+    for title, muxes, c, y in lines:
+        ax.text(3.4, y + 1.05, title, fontsize=8, weight="bold", color=c)
+        wire(ax, [(2.8, 2.6 + (y - 1.8) * 0.8), (3.3, 2.6 + (y - 1.8) * 0.8), (3.3, y - 0.25), (12.6, y - 0.25)], c, lw=2)
+        for i, mname in enumerate(muxes):
+            x = 3.6 + i * 2.25
+            box(ax, x, y - 0.05, 1.9, 1.0, mname, fc="#dff0e4" if "H" in mname[:1] else "#fbefd0", fs=7)
+            wire(ax, [(x + 0.95, y - 0.05), (x + 0.95, y - 0.25)], c, lw=1.2)
+    ax.text(3.4, 0.9, "Every mux: S0-S3 shared (GP10-13); its EN to the EN line shown (low = on; one EN line "
+            "enables one mux on each ADC line); VCC 3.3 V from the Pico, 100 nF at each mux; unused channels to GND.\n"
+            "Spare C15: H-O0 reads 3V3H_A/2 and H-C0 reads 3V3H_B/2 (10k/10k dividers) for ratiometric correction; "
+            "H-O1 and H-C1 read GND.\nPiezo and Hall channels never share an ADC line: the Hall outputs (1.65 V at rest) "
+            "would charge the piezo peak-hold caps through the line's capacitance.\n"
+            "Scan: for EN0..EN3, for ch 0..15: set S, wait 3 us, read GP26, GP27, GP28 -> 64 steps, ~0.6 ms per full scan.",
+            fontsize=7.2, va="top")
+    fig.savefig(os.path.join(HERE, "hall_hub_wiring.png"), dpi=130, bbox_inches="tight")
+
+
+if __name__ == "__main__":
+    pad_figure()
+    hub_figure()
+    print("wrote hall_pad_wiring.png, hall_hub_wiring.png")
