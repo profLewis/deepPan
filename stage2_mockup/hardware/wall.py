@@ -162,6 +162,16 @@ def build():
     # (22.5 + 45 k deg) leaves the cut segment touching itself there (non-manifold in a slicer)
     ledge = ledge.rotate((0.0, 0.25, 0.0)).refine_to_length(4.0).warp_batch(lambda V: np.c_[V[:, 0], V[:, 1] + under(V[:, 0], V[:, 2]), V[:, 2]])
     ring = shell + ledge
+    # bottom lip (16 Dec, owner: electronics on a bottom plate with doors, hub_deck.py): the ring
+    # plate rests on it, M3 bolts + nuts up through both. Built up from the bottom edge (flat top),
+    # so the segment still prints upright; cut away beside the control box (its rails' flanges).
+    import hub_deck as HD
+    lip = revolve([(HD.LIP_IN, Y_BOT), (WALL_IN + 0.3, Y_BOT), (WALL_IN + 0.3, Y_BOT + HD.LIP_H), (HD.LIP_IN, Y_BOT + HD.LIP_H)])
+    lip = lip - Manifold.cube((40.0, HD.LIP_H + 2.0, 2 * HD.CTRL_CUT[0]), True).translate((WALL_IN, Y_BOT + HD.LIP_H / 2, 0)).rotate((0, -CTRL_THETA, 0))
+    for th in HD.lip_thetas():
+        p_ = at(th, HD.LIP_BOLT_R, 0.0)
+        lip = lip - Manifold.cylinder(HD.LIP_H + 2.0, CLEAR / 2, CLEAR / 2, 20).rotate((-90, 0, 0)).translate((p_[0], Y_BOT - 1.0, p_[2]))
+    ring = ring + lip
     # hanging straps: pad, closed slot for the plate, hook hole, foot bolt holes
     for th in HOOK_THETA:
         ring = ring + strap_pad().rotate((0, -th, 0))

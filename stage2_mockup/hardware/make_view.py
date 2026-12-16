@@ -225,7 +225,7 @@ def control_box():
 
 
 def electronics_hall(tiles, under):
-    """Hall-era hub (hub_deck.py): a deck hung under the bowl's centre with the hub sled and the
+    """Hall-era hub (hub_deck.py): a bottom plate (ring + 3 doors) with the hub sled and the
     10 mux sleds; one 10-way ribbon per pad to its Hall sled, its PZ core on to the piezo sled."""
     import hub_deck as HD
     import cable_guides as CG
@@ -245,11 +245,12 @@ def electronics_hall(tiles, under):
     # control lead: hub sled to the control box's GX16 socket
     hubp = info["place"]["hub"].world([[100.0, 70.0, 4.0]])[0]
     sock = place([[-CTRL_BOX[0] / 2 - 12.0, 0.0, -15.0]])[0]
-    mid = np.array([sock[0] * 0.5, info["deck_y"] - 8.0, sock[2] * 0.5])
-    Vl, Fl = tube(np.array([hubp, hubp + [0.0, -12.0, 0.0], mid, sock + [0, 8.0, 0], sock]), 2.5)
+    yl = HD.RING_TOP + 3.0                          # across the ring plate's top to the box
+    mid = np.array([sock[0] * 0.5, yl, sock[2] * 0.5])
+    Vl, Fl = tube(np.array([hubp, hubp + [0.0, 8.0, 0.0], [hubp[0], yl + 10, hubp[2]], mid, sock + [0, 8.0, 0], sock]), 2.5)
     out.append(("usb", Vl, Fl))
-    print(f"Hall hub: deck top y {info['deck_y']:.0f}, sled tops {info['floor_y'] + info['sh']:.0f}, "
-          f"deck {2 * info['X']:.0f} x {2 * info['Z']:.0f} mm in 2 halves")
+    print(f"Hall hub on the bottom plate: door tops y {info['deck_y']:.0f}, sled tops {info['floor_y'] + info['sh']:.0f}, "
+          f"opening {2 * info['X']:.0f} x {2 * info['Z']:.0f} mm, 3 doors")
     return out, wires
 
 

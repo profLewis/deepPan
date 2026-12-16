@@ -2,6 +2,12 @@
 """Cable routes under the bowl, and the guide loops moulded on the bowl pieces' underside
 (owner's idea, 5 Dec).
 
+16 Dec (Hall era, bottom plate with doors, hub_deck.py): each pad's cable is a 10-way ribbon.
+A pad whose wire hole is outside the bottom plate's opening drops straight down onto the ring
+plate: no loops. One over the opening runs OUTWARD under the bowl, in loops, to just past the
+opening's edge (hub_deck.on_road) and drops there. The text below describes the older routing
+to a hub at the centre; the loop construction is unchanged apart from its size.
+
 Every pad's cable (2 cores, SIG and GND) leaves through its 6 mm wire hole, drops just below
 the bowl's common underside, and runs straight (in plan) to its mux box in the hub at the
 centre. Along the way it threads through LOOPS on the underside of whichever bowl pieces it
@@ -20,10 +26,10 @@ from manifold3d import Manifold, OpType
 UNDER = 2.0          # cable centre this far below the bowl's underside (inside the loops)
 LOOP_PITCH = 50.0    # loop spacing along a route
 FIRST = 20.0         # first loop this far from where the cable comes out
-HUB_CLEAR = 60.0     # no loops inside this plan radius (the hub is there)
+HUB_CLEAR = 0.0      # (was 60: the hub hung under the centre; now it is on the bottom plate)
 MERGE = 7.0          # loops closer than this share one loop
-PAIR_W = 3.6         # width a 2-core pair takes in a loop
-OPEN_H = 3.6         # loop opening height (one layer of pairs); 2 layers past 6 pairs
+RIB_W = 14.0         # opening width for flat 10-way ribbons (12.7 wide)
+RIB_T = 1.2          # opening height per ribbon (0.9 thick), stacked
 LEG = (2.5, 6.0)     # leg width across, loop length along the cable
 BRIDGE_T = 2.0
 EMBED = 3.0          # legs run this far up into the bowl piece
@@ -73,11 +79,14 @@ def routes(tiles, plans, under):
                 break
             q = q - n * 0.5
         hole_x = -MUX_L / 2 + 11.4 + k * 2.54
-        goal = np.array([hole_x, -MUX_W / 2 - 25.0 - 3.0 * HUB_ORDER.index(ring)])
+        import hub_deck as HD
         s = q[[0, 2]]
-        d = np.linalg.norm(goal - s)
-        m = max(2, int(d / 4.0))
-        plan = s + (goal - s) * np.linspace(0, 1, m)[:, None]
+        if HD.inside_road(s):                       # over the opening: outward to past its edge
+            goal = HD.on_road(s)
+            m = max(2, int(np.linalg.norm(goal - s) / 4.0))
+            plan = s + (goal - s) * np.linspace(0, 1, m)[:, None]
+        else:                                       # straight down onto the ring plate
+            plan = np.array([s, s])
         out[p] = dict(start=start, drop=q, plan=plan, k=k, ring=ring, hole_x=hole_x)
     return out
 
@@ -107,9 +116,8 @@ def loop_sites(R):
 def loop_mesh(n_pairs, d_world, nrm, c):
     """One loop at c (on the underside), cable along d_world, legs along nrm (pointing down
     out of the bowl is -nrm)."""
-    layers = 1 if n_pairs <= 6 else 2
-    w_open = PAIR_W * int(np.ceil(n_pairs / layers)) + 1.0
-    h_open = OPEN_H * layers
+    w_open = RIB_W                          # n_pairs: number of ribbons through this loop
+    h_open = RIB_T * n_pairs + 1.5
     lw, ll = LEG
     # local: u along the cable, v across, w along nrm (up into the bowl)
     legs = [Manifold.cube((ll, lw, EMBED + h_open + BRIDGE_T), False).translate(

@@ -36,7 +36,8 @@ SCREW_AC, SCREW_AL = 10.0, 6.0    # screw offsets: across (each side of the join
 CLEAR = 3.4
 INSERT = (4.0, 5.0)        # M3 heat-set insert hole: diameter, depth
 KEEP = 9.0                 # plan clearance from wire holes, loops, ledge screws
-HUB_R = 42.0               # no plates or pins inside this plan radius (the hub is there)
+HUB_R = 0.0                # (was 42 for the hub under the centre; it is on the bottom plate now)
+SHORT_PLATE = 16.0         # joints at least this long get a plate (screws +-SCREW_AL along stay on it)
 STEEP = 1.5                # a plate only where the underside under it nowhere slopes more than this
                            # (16 Dec: the underside steps ~15 mm at r ~118; 4 plates there were
                            # stretched up the step, one to 136 mm)
@@ -159,21 +160,34 @@ def build(car, cells, under, avoid_xz):
 
     n_j = 0
     short = []
-    placed = []                                    # plate centres on every joint so far
-    PLATE_SEP = np.hypot(*PLATE) - 3.0             # 16 Dec: plates on 2 joints meeting at a corner overlapped
-    plate_ok = lambda xz: clear(xz) and flat(xz) and all(np.hypot(*(xz - o)) > PLATE_SEP for o in placed)
+    placed = []                                    # plan footprints of the plates so far (16 Dec: plates
+                                                   # on 2 joints meeting at a corner overlapped)
+    from shapely.geometry import Polygon as _Poly
+
+    def footprint(xz, d):
+        d = np.asarray(d, float) / np.linalg.norm(d)
+        nn = np.array([-d[1], d[0]])
+        W, Lp = PLATE[0] / 2, PLATE[1] / 2          # across, along
+        return _Poly([tuple(xz + sa * W * nn + sb * Lp * d) for sa, sb in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
     plate_shifts = tuple(s for k in range(0, 61, 6) for s in ((k, -k) if k else (0,)))
     for p, q, ln in joints(cells):
         n_j += 1
         L = ln.length
-        for kind, count, margin in (("plate", max(1, int(round(L / PLATE_EVERY))), PLATE[1] / 2 + 2),
-                                    ("pin", 1 if L < SHORT else PIN_N, 6.0)):
+        # 16 Dec: a joint shorter than a plate (where 3 pieces meet) still gets one plate, centred,
+        # if its screws (+-SCREW_AL along it) stay on the joint; under SHORT_PLATE: pins + epoxy
+        pm = PLATE[1] / 2 + 2 if L >= PLATE[1] + 4 else (L / 2 - 0.5 if L >= SHORT_PLATE else None)
+        jd = np.array(ln.coords[-1]) - np.array(ln.coords[0])
+        plate_ok = lambda xz, jd=jd: (clear(xz) and flat(xz)
+                                      and all(footprint(xz, jd).distance(f) > 2.0 for f in placed))
+        todo = ([("plate", max(1, int(round(L / PLATE_EVERY))), pm)] if pm is not None else []) \
+            + [("pin", 1 if L < SHORT else PIN_N, 6.0)]
+        for kind, count, margin in todo:
             at = (sites(ln, count, margin, plate_ok, plate_shifts) if kind == "plate"
                   else sites(ln, count, margin))
             if kind == "plate" and len(at) < count:
                 short.append(f"{p}-{q}")
             if kind == "plate":
-                placed += at
+                placed += [footprint(xz, jd) for xz in at]
             for i, xz in enumerate(at):
                 s = ln.project(Point(*xz))
                 a = np.array(ln.interpolate(max(0, s - 2)).coords[0]); b = np.array(ln.interpolate(min(L, s + 2)).coords[0])
@@ -198,7 +212,7 @@ def build(car, cells, under, avoid_xz):
     print(f"  bowl joints: {n_j} joints, {len(plates)} splice plates ({4 * len(plates)} M3 screws + inserts), "
           f"{len(pins)} pins 3 x 12 mm")
     if short:
-        print(f"  joints with fewer plates than their length calls for (no spot clear of wire holes, loops, ledge screws and slopes): {', '.join(short)}")
+        print(f"  joints >= SHORT_PLATE long with fewer plates than their length calls for (no spot clear of wire holes, loops, ledge screws, slopes, other plates): {', '.join(short)}")
     return car, plates, pins
 
 

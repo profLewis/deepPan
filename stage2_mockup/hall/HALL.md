@@ -117,6 +117,15 @@ Bambu projects:
 
 None needs supports and none raises slicer warnings.
 
+## Where the electronics go: bottom plate and doors (`../hardware/hub_deck.py`)
+
+Owner's idea (16 Dec): nothing hangs from the bowl, which is struck.
+- **Ring plate:** 3 mm PLA in 4 quarters (each fits the bed), joined underneath by 4 splice strips (M3 bolts + nuts). It rests on a 5 mm **lip** round the inside of the wall's bottom edge (`wall.py`), held by 14 M3 bolts + nuts. A cut-out keeps the control box free to slide out.
+- **Opening and frame:** a 325 × 214 mm opening in the middle, with a 7 mm frame round it holding M3 heat-set inserts.
+- **3 doors** screw up into the frame from below (10 screws in all). The middle door carries the hub sled and 4 mux sleds; each side door carries 3. No sled straddles two doors. Undo a door's screws and it drops down on its ribbons, so leave about 100 mm of slack in each.
+- **Ribbons:** a pad outside the opening drops its ribbon straight onto the ring plate. A pad over the opening runs its ribbon outward in loops on the bowl's underside (33 loops) to past the opening's edge, then drops. On the plate the ribbons follow a path round the frame, held by 12 printed clips, to their sleds' combs.
+- **Print files:** `../hardware/print/bottom_plate/`. Picture: `../hardware/renders/hub_deck_view.png`.
+
 ## Firmware (pad controller, Pico 2): to write
 
 1. **Boot:** take 200 scans and keep each Hall channel's median as its baseline. Track it afterwards with a slow average (about 2 s), frozen while the channel is far from baseline.

@@ -1061,6 +1061,19 @@ def build_carrier(tiles, plans, only):
         except Exception as e:                 # a cache that can't be written must not stop the build
             print(f"carrier: cache not saved ({e})")
     seat = seatinfo[0]
+    # 16 Dec: belt and braces. The fill has every pad's footprint cut out, but on C3 the cut
+    # missed an 8 x 5 mm patch and the TPU sheet's 1 mm overlap stayed inside the tile. Cut each
+    # pad's footprint (tile up) out of its own tray again, keeping the piezo post.
+    for p in tpu:
+        L, t = plans[p], next(t_ for t_ in tiles if t_["pad"] == p)
+        kp = CR.local_slab(cs_poly(L["cell"].buffer(CR.KEEP_CLEAR, join_style=2)), -L["H"] - 0.02, 60.0, t)   # 0.02 below: no coincident faces
+        if not L["under"]:
+            r, h0, h1 = CR.post_dims(L, seat[p])
+            kp = kp - CR.local_slab(CrossSection.circle(r + 0.01, 48).translate(tuple(L["pz"])), h0 - 1.0, h1 + 1.0, t)
+        v0 = tpu[p].volume()
+        tpu[p] = tpu[p] - kp
+        if v0 - tpu[p].volume() > 1.0:
+            print(f"  TPU {p}: {v0 - tpu[p].volume():.0f} mm3 inside its own pad cut away")
     # cable guide loops on the bowl pieces' underside (cable_guides.py)
     import cable_guides as CG
     Dfn, surf_ = CR.bottom_depth(tiles, plans, seat)

@@ -104,6 +104,8 @@ BATCHES = {
         ("PLA_hall_test", "PLA fine", "PLA", [("print/hall_test/hall_test_skin_4.stl", "Hall test skin 4 mm"),
                                               ("print/hall_test/hall_test_skin_10.stl", "Hall test skin 10 mm"),
                                               ("print/hall_test/hall_test_tile.stl", "Hall test tile")]),
+        ("TPU_hall_keepers", "TPU", "TPU 95A", [("print/hall_test/hall_test_keeper_4.stl", "keeper for 4 mm skin"),
+                                                ("print/hall_test/hall_test_keeper_10.stl", "keeper for 10 mm skin")]),
     ],
     "first_batch": [   # one project file per filament: (suffix, process, filament, [(file, object name)])
         ("PLA", "PLA fine", "PLA", [("print/first_batch/fit_test.3mf", "fit test strip"),
