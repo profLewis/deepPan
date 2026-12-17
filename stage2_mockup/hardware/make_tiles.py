@@ -101,6 +101,11 @@ CAP = (X_B + 4, 0.0, 5.8, 0.6)                          # C1 10 nF disc lying fl
 WELLS = [(X_IN, SIG_V), (X_A, SIG_V), (X_B, SIG_V), (X_OUT, SIG_V),
          (X_A, GND_V), (X_B - 1.5, GND_V), (X_B + 4, GND_V)]   # 3 x 3 mm, 0.8 deep
 POST = (-13.0, 0.0, 2.2)                                # strain-relief post between the input wires
+# 17 Dec, Hall lids (step H3): the 10-way ribbon comes in through the OUT-end notch and fans out:
+# pin 1 3V3H -> this well (a short tinned wire in it; every sensor's VCC joins it), pins 2, 8, 10
+# -> the GND bus (every sensor's GND joins it), pin 9 PZ -> the X_OUT well (node B), H0-H4 spliced
+# to the sensors' OUT wires (heatshrink).
+V3H_WELL = (16.2, -0.8, 3.4, 5.0)                       # u, v, length along u, width along v (0.8 deep)
 IN_HOLE_U = -16.3                                       # under-tiles: wire hole at the IN end (3.5 mm)
 TOP_GROOVE = (3.2, 2.0)                                 # under-tiles: pocket-to-hole groove in the top face: width, depth
 
@@ -389,9 +394,10 @@ def plan_tile(t, sizes):
 
 
 def _fix_score(L):
-    """How well a plan's fixings came out: (skin screws, lid screws, pins), compared as a tuple."""
+    """How well a plan's fixings came out: (lid screws, skin screws, pins), compared as a tuple.
+    The lid first: without its screws it isn't held at all; a skin still has its others."""
     F = L["fix"]
-    return (min(len(F.get("screws", [])), SKIN_SCREWS[L["ring"]]), len(F["lid"]), min(len(F["pins"]), 2))
+    return (len(F["lid"]), min(len(F.get("screws", [])), SKIN_SCREWS[L["ring"]]), min(len(F["pins"]), 2))
 
 
 def repose_under(t, sizes):
@@ -404,7 +410,7 @@ def repose_under(t, sizes):
         return t
     L0 = plan_tile(t, sizes)
     best = (_fix_score(L0), 0.0, t["pose"])
-    full = (SKIN_SCREWS[t["ring"]], 2, 2)
+    full = (2, SKIN_SCREWS[t["ring"]], 2)
     if best[0] == full and not L0["warn"]:
         return t
     pz, cell = np.asarray(L0["pz"]), L0["cell"]
@@ -497,6 +503,10 @@ def plan_fixings(L):
     ue, ve = cw / 2 + CAV_WALL + r - 0.4, ch / 2 + CAV_WALL + r - 0.4
     lid_h = (L["H"] - POCKET - 0.6) if L["under"] else (L["H"] - RECESS)
     lid_keep = keep if L["under"] else keep.union(hole)
+    L["notch"] = None
+    if L["hall"]:            # every Hall tile: the 10-way ribbon leaves through one wide notch at the OUT end
+        L["notch"] = sh_rect(tp(L["cav"][0] / 2 + CAV_WALL / 2 + 1.0, 0.0), CAV_WALL + 4.0, RIBBON_NOTCH, L["ang"])
+        lid_keep = lid_keep.union(L["notch"].buffer(0.4))
     lid_uv = None
     for pair in (((-ue, 4.8), (ue, 0.0)), ((-cw / 4, ve), (cw / 4, -ve)), ((-cw / 4, -ve), (cw / 4, ve)),
                  ((-ue + 3, ve - 1), (ue - 3, -ve + 1)), ((0, ve), (0, -ve)), ((-ue, 0.0), (ue, 0.0))):
@@ -505,6 +515,18 @@ def plan_fixings(L):
                for c in circ):
             lid_uv = pair
             break
+    if lid_uv is None:
+        # 17 Dec: none of the usual pairs fits (small junction tiles): any 2 places round the
+        # cavity wall, as far apart as possible
+        okc = lambda c: (cell.buffer(-0.3).contains(c) and not c.intersects(lid_keep)
+                         and not c.intersects(L["cav_in"].buffer(0.3)))
+        ring_uv = [(u, v) for u in np.arange(-ue, ue + 0.01, 1.0) for v in (-ve, ve)] + \
+                  [(u, v) for u in (-ue, ue) for v in np.arange(-ve, ve + 0.01, 1.0)]
+        good = [uv for uv in ring_uv if okc(Point(*tp(*uv)).buffer(r))]
+        best = max(((a, b) for i, a in enumerate(good) for b in good[i + 1:]),
+                   key=lambda ab: np.hypot(ab[0][0] - ab[1][0], ab[0][1] - ab[1][1]), default=None)
+        if best is not None and np.hypot(best[0][0] - best[1][0], best[0][1] - best[1][1]) >= ue:
+            lid_uv = tuple((float(u), float(v)) for u, v in best)
     if lid_uv is None:
         L["warn"].append("no room for the lid screw bosses")
         lid_uv = ()
@@ -576,10 +598,55 @@ def plan_fixings_hall(L, keep, hole, taken, lid, lid_uv, lid_h):
     pins = fps(grid_in(ok_pin), 2, 10.0)
     if len(pins) < 2:
         L["warn"].append("fewer than 2 locating pins")
+    L["hall_routes"] = hall_routes(L, screws, pins, lid)
     return dict(lid=lid, lid_uv=lid_uv, lid_h=lid_h, clamps=[], mags=[], pins=pins, screws=screws, bite=bite)
 
 
-def circuit_cuts():
+def hall_routes(L, screws, pins, lid):
+    """17 Dec: each sensor's 3 wires run in a WIRE-sized channel in the tile's underside from its
+    wire hole to the cavity (crossing spokes, hub ring and cavity wall as notches), clear of the
+    screw counterbores, pin holes, lid bosses and the rim. A straight run to the nearest reachable
+    point of the cavity wall, else one bend. [] for a sensor whose hole opens into the cavity."""
+    from shapely.geometry import LineString
+    from shapely.ops import unary_union
+    hw = WIRE[0] / 2
+    avoid = unary_union([Point(q).buffer(SCREW_HEAD / 2 + 0.6) for q in screws]
+                        + [Point(q).buffer(DOWEL_HOLE[0] / 2 + 1.0) for q in pins]
+                        + [Point(q).buffer(LID_BOSS[0] / 2 + 0.4) for q in lid]
+                        + ([L["notch"]] if L.get("notch") is not None else []))
+    inner = L["cell"].buffer(-RIM_W)
+    cav = L["cav_in"]
+    ring = cav.exterior
+    targets = [ring.interpolate(d) for d in np.arange(0.0, ring.length, 1.0)]
+
+    def ok(a, b):
+        seg = LineString([a, b]).buffer(hw)
+        return inner.contains(seg.difference(cav)) and not seg.intersects(avoid)
+    routes = []
+    for q, ang in zip(L["hall"], L["hall_ang"]):
+        a = hall_geom(q, ang)["hole_sh"].centroid
+        if hall_geom(q, ang)["hole_sh"].intersects(cav):
+            routes.append([])
+            continue
+        tg = sorted(targets, key=lambda b: a.distance(b))
+        best = next(([np.array(a.coords[0]), np.array(b.coords[0])] for b in tg if ok(a, b)), None)
+        if best is None:
+            mids = sorted((Point(m) for m in grid_in(inner, 2.0)), key=lambda m: a.distance(m) + m.distance(cav))
+            for m in mids:
+                if not ok(a, m):
+                    continue
+                b = next((b for b in sorted(targets, key=lambda b: m.distance(b)) if ok(m, b)), None)
+                if b is not None:
+                    best = [np.array(a.coords[0]), np.array(m.coords[0]), np.array(b.coords[0])]
+                    break
+        if best is None:
+            L["warn"].append(f"no wire channel from the sensor at ({q[0]:.0f}, {q[1]:.0f}) to the cavity")
+            best = []
+        routes.append(best)
+    return routes
+
+
+def circuit_cuts(hall=False):
     """Part troughs, cap seat and solder wells, sunk into the lid's top face (cavity frame:
     u along the cavity, IN end at -u; v across). The lid prints flat, so these are plain
     recesses; in the cavity ceiling they made holes in a bridge (cantilevers, floating bits)."""
@@ -590,6 +657,9 @@ def circuit_cuts():
     cuts = cuts + slab(cs_circle((CAP[0], CAP[1]), CAP[2] / 2, 48), top - CAP[3], top + 1)
     for u, v in WELLS:
         cuts = cuts + slab(cs_rect((u, v), 3, 3, 0), top - 0.8, top + 1)
+    if hall:
+        u, v, l, w = V3H_WELL
+        cuts = cuts + slab(cs_rect((u, v), l, w, 0), top - 0.8, top + 1)
     return cuts
 
 
@@ -671,7 +741,7 @@ def build_tile(t, L):
     # output end: SIG notch on the signal row, GND / GND-OUT notch on the bus row (junction
     # tiles: one notch for the flat ribbon)
     cw = L["cav"][0]
-    for v, w in (((0.0, RIBBON_NOTCH),) if L["junction"] else ((SIG_V, WIRE[0]), (GND_V, WIRE[0] + 1.0))):
+    for v, w in (((0.0, RIBBON_NOTCH),) if L["hall"] else ((SIG_V, WIRE[0]), (GND_V, WIRE[0] + 1.0))):
         solid = solid - slab(cs_rect(tp(cw / 2 + CAV_WALL / 2, v), CAV_WALL + 2, w, ang), -1, WIRE[1])
     for q in F["mags"] + F["clamps"]:
         solid = solid - slab(cs_circle(q, L["mag"][0] / 2, 48), H - L["mag"][1], H + 1)
@@ -682,6 +752,11 @@ def build_tile(t, L):
         solid = solid - slab(cs_circle(q, SCREW_HEAD / 2, 32), -1, H - (SCREW_L - b))   # floor = screw length - bite
     for q, a in zip(L["hall"], L.get("hall_ang", [])):
         solid = solid - slab(hall_geom(q, a)["hole"], -1, H + 1)       # wires (and the 100 nF) under the legs
+    for path in L.get("hall_routes", []):                              # their channels to the cavity
+        for a, b in zip(path[:-1], path[1:]):
+            solid = solid - slab(cs_seg(a, b, WIRE[0]), -1, WIRE[1])
+        for m in path[1:-1]:
+            solid = solid - slab(cs_circle(m, WIRE[0] / 2, 24), -1, WIRE[1])
     for q in F["lid"]:
         solid = solid - slab(cs_circle(q, LID_BOSS[1] / 2, 24), -1, min(LID_BOSS[2], F["lid_h"] - 0.6))
     return solid
@@ -700,7 +775,7 @@ def build_lid(pad, L):
     shape = shape.hull()
     m = slab(shape, 0, LID_T)
     if not L["junction"]:                       # junction lids: no circuit, the splices lie on a plain plate
-        m = m - circuit_cuts()
+        m = m - circuit_cuts(hall=bool(L["hall"]))
     m = m - slab(cs_circle((L["post_u"], POST[1]), POST[2] / 2 + 0.3, 24), LID_T - 0.6, LID_T + 1)   # strain-relief post seats here
     for uv in L["fix"]["lid_uv"]:
         m = m - slab(cs_circle(uv, 1.2, 24), -1, LID_T + 1)            # M2 clearance

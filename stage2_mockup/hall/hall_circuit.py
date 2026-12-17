@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Wiring diagrams for the stage 2 Hall + piezo pad controller (16 Dec 2026).
 
-    python hall_circuit.py   # hall_pad_wiring.png, hall_hub_wiring.png
+    python hall_circuit.py   # hall_pad_wiring.png, hall_hub_wiring.png, hall_lid_wiring.png
 """
 import os
 
@@ -112,7 +112,62 @@ def hub_figure():
     fig.savefig(os.path.join(HERE, "hall_hub_wiring.png"), dpi=130, bbox_inches="tight")
 
 
+def lid_figure():
+    """The lid board of an outer or central pad, to scale (make_tiles.py constants), seen from
+    above (the side the parts lie on): where every wire is soldered (step H3)."""
+    import sys
+    sys.path.insert(0, os.path.join(HERE, "..", "hardware"))
+    import make_tiles as MT
+    from matplotlib.patches import Rectangle, Circle
+    fig, ax = plt.subplots(figsize=(13, 6.4))
+    W, H = MT.CAV
+    ax.add_patch(Rectangle((-W / 2 - MT.CAV_WALL, -H / 2 - MT.CAV_WALL), W + 2 * MT.CAV_WALL, H + 2 * MT.CAV_WALL,
+                           fc="#e8eef8", ec="#556", lw=1.2))
+    ax.add_patch(Rectangle((-W / 2, -H / 2), W, H, fc="none", ec="#889", lw=0.8, ls="--"))
+    for (u, v, l, w, _), name in zip(MT.TROUGHS, ["R1 1k", "D1 1N4148", "Z1 1N4728", "R2 1M", "signal row", "GND bus (bare tinned wire)"]):
+        ax.add_patch(Rectangle((u - l / 2, v - w / 2), l, w, fc="#c9d3e6" if "row" not in name and "bus" not in name else
+                               ("#c08000" if "signal" in name else "#333"), ec="none", alpha=0.9 if "bus" in name or "row" in name else 1))
+        if "row" not in name and "bus" not in name:
+            ax.text(u, v + (w / 2 + 0.6 if v >= 0 else -w / 2 - 1.1), name, ha="center", fontsize=8)
+    ax.text(-W / 2, -H / 2 - MT.CAV_WALL - 0.6, "GND bus (along the bottom): ribbon pins 2, 8, 10 and every sensor's GND", fontsize=8, va="top")
+    ax.add_patch(Circle(MT.CAP[:2], MT.CAP[2] / 2, fc="#c9d3e6", ec="none"))
+    ax.text(MT.CAP[0], MT.CAP[1], "C1\n10 nF", ha="center", va="center", fontsize=7)
+    for u, v in MT.WELLS:
+        ax.add_patch(Rectangle((u - 1.5, v - 1.5), 3, 3, fc="none", ec="#a33", lw=1))
+    u, v, l, w = MT.V3H_WELL
+    ax.add_patch(Rectangle((u - l / 2, v - w / 2), l, w, fc="#f3c4c4", ec=COL["3v3h"], lw=1.4))
+    ax.add_patch(Circle(MT.POST[:2], MT.POST[2] / 2 + 0.3, fc="#bbb", ec="#555"))
+    ax.text(MT.POST[0], MT.POST[1] - 2.0, "post", ha="center", fontsize=7)
+    ax.text(MT.X_IN - 3.2, MT.SIG_V, "piezo red\n(IN)", ha="right", va="center", fontsize=8, color=COL["pz"])
+    ax.text(MT.X_IN - 3.2, MT.GND_V, "piezo black", ha="right", va="center", fontsize=8)
+    # ribbon in through the OUT-end notch, fanned out
+    x0 = W / 2 + MT.CAV_WALL
+    ax.add_patch(Rectangle((x0 - 0.2, -MT.RIBBON_NOTCH / 2), 0.4, MT.RIBBON_NOTCH, fc="white", ec="#556", ls=":"))
+    pins = [("1 3V3H", COL["3v3h"], (u, v)), ("2 GND", COL["gnd"], (18.5, MT.GND_V)), ("3 H0", COL["sig"], None),
+            ("4 H1", COL["sig"], None), ("5 H2", COL["sig"], None), ("6 H3", COL["sig"], None), ("7 H4", COL["sig"], None),
+            ("8 GND", COL["gnd"], (18.8, MT.GND_V)), ("9 PZ", COL["pz"], (MT.X_OUT, MT.SIG_V)), ("10 GND", COL["gnd"], (19.1, MT.GND_V))]
+    for i, (name, c, dest) in enumerate(pins):
+        y = 5.7 - i * 1.27
+        ax.plot([38, 30], [y, y], color=c, lw=1.6)
+        ax.text(38.3, y, name + ("" if dest is not None else "  -> splice to that sensor's OUT wire"), va="center", fontsize=8, color=c)
+        if dest is not None:
+            ax.plot([30, 24, dest[0]], [y, dest[1] + (0.0 if dest[1] > -4 else -0.0), dest[1]], color=c, lw=1.2)
+    ax.annotate("3V3H well: ribbon pin 1\n+ every sensor's VCC", xy=(u, v - w / 2), xytext=(22, -10.5), fontsize=7.5,
+                color=COL["3v3h"], arrowprops=dict(arrowstyle="-", color=COL["3v3h"], lw=0.8))
+    ax.text(38, 7.4, "10-way ribbon\nto the hub", ha="left", fontsize=9, weight="bold")
+    ax.text(-W / 2, -H / 2 - MT.CAV_WALL - 6.0,
+            "Lid board, outer and central pads, seen from above, to scale (mm). Sensor wires come in through channels in "
+            "the tile's underside; the ribbon through the 13.6 mm notch at the OUT end (roll it to pass the bowl's 6 mm hole).\n"
+            "Inner pads (I0-I4): no lid board. Their junction lid is plain; splice the ribbon straight to the piezo "
+            "and sensor wires, and the peak-hold circuit is on the hub's P-I card.", fontsize=8, va="top")
+    ax.set_xlim(-26, 70); ax.set_ylim(-17, 9)
+    ax.set_aspect("equal"); ax.axis("off")
+    ax.set_title("Lid board with Hall sensors: where every wire is soldered", fontsize=11)
+    fig.savefig(os.path.join(HERE, "hall_lid_wiring.png"), dpi=130, bbox_inches="tight")
+
+
 if __name__ == "__main__":
     pad_figure()
     hub_figure()
-    print("wrote hall_pad_wiring.png, hall_hub_wiring.png")
+    lid_figure()
+    print("wrote hall_pad_wiring.png, hall_hub_wiring.png, hall_lid_wiring.png")

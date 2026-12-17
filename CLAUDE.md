@@ -39,7 +39,7 @@ An electronic tenor steel pan, built in three prototype stages. This file hands 
 
 ## Progress later on 3 Dec 2026
 
-- **M1 run on hardware:** the board is a Sense (IMU found, green LED). Result: 829.4 Hz, 0 lost on USB, 0 bad checksums, **2 samples missed by the MCU** in 60 s (loop stalls), accel saturated on 26 samples from hard desk taps (±16 g limit), gyro bias up to 2.5 dps, |g| = 1.005. Near pass. **Fix next:** read the LSM6DS3TR-C through its FIFO (continuous, 833 Hz, gyro + accel), keep the 21-byte packet, re-run until "Missed by MCU" = 0, and save the summary to `stage1_sticks/results/M1_bench_stream/`.
+- **M1 run on hardware:** the board is a Sense (IMU found, green LED). Result: 829.4 Hz, 0 lost on USB, 0 bad checksums, **2 samples missed by the MCU** in 60 s (loop stalls), accel saturated on 26 samples from hard desk taps (±16 g limit), gyro bias up to 2.5 dps, |g| = 1.005. Near pass. **Fix next:** read the LSM6DS3TR-C through its FIFO (continuous, 833 Hz, gyro + accel), keep the 21-byte packet, re-run until "Missed by MCU" = 0, and save the summary to `stage1_sticks/results/M1_bench_stream/`. **Done 17 Dec (not yet run):** `m1_imu_stream.ino` now reads the FIFO, with TIMER3 timestamps (the core's `micros()` steps every ~0.98 ms, which may explain the 2 "missed"). It compiles. Flash it and rerun `m1_log.py`.
 - **Battery connection decided:** keep the battery's 1.25 mm Ultra Micro plug. Solder a mating 1.25 mm 2-pin pigtail (from a male + female pairs pack ordered on Amazon) to the XIAO's BAT+/BAT− pads, with the slide switch in the + lead. Check mating fit and polarity with a meter first; tape or glue the plugged joint against impact. Fallback: cut the plug and solder direct.
 - **Also ordered or being ordered:** heatshrink assortment, Araldite Rapid (epoxy the board over a layer of polyimide tape so it can be cut free later), a no-clean flux pen, hardwood dowel for practice sticks, possibly a second PP458 pair.
 - **Stage 2 per-pad circuit (drawn in `12_phase2_wiring.png`, orientation in `17_diode_orientation.png`):** piezo red → 1 kΩ → node A; 1N4728 zener node A → GND (band to node A); 1N4148 node A → node B (band to node B); 10 nF and 1 MΩ node B → GND; node B → mux Cn; piezo black → GND. Piezo mounts brass side to the cardboard. Parts per pad: 1 kΩ, 1 MΩ, 10 nF (code 103), 1N4148, 1N4728; plus 100 nF decoupling per mux.
@@ -116,7 +116,9 @@ Owner's brief: Hall sensors in every pad plus a magnet in each stick tip, which 
 - **Next:** bench test H1 with `print/hub_and_hall_test/` before buying sensors.
 - **17 Dec:** two Picos. The hub Pico scans; the control box Pico (Pico Audio) plays, and is the USB-MIDI device. They're joined by UART1 over the GX16 lead, which also carries 5 V and GND from the box.
   - Filter cards are 46 × 46 mm (4 per 95 × 127 board).
-  - Inner pads I0–I4 have a 24 × 14 mm junction cavity. Their peak-hold circuit is on the hub's P-I card, and every pad now has its screws, pins and lid bosses (I4: 2 skin screws).
+  - Inner pads I0–I4 have a 24 × 14 mm junction cavity. Their peak-hold circuit is on the hub's P-I card, and every pad now has its screws, pins and lid bosses (I4: 2 skin screws, 1 pin).
+  - Lid board (H3) done: a ribbon notch on every Hall tile, sensor-wire channels in the tile undersides, and a 3V3H well on the lid (`hall/hall_lid_wiring.png`).
+  - The bench test script is `hall/h1_bench.py`. Control box: OLED and knob menu done.
 - **Firmware:** `stage2_mockup/firmware/p2_hall` (hub; `d` = H1 bench mode) and `p2_box` (control box). Both compile; neither has run on hardware. DRV5055 order from Mouser: about 120 (owner, 17 Dec), so 19 spare; check the variant on the bag (A1 assumed: 60 mV/mT at 3.3 V, `SENS_MV_PER_MT` in p2_hall).
 
 ## Next steps

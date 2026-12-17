@@ -58,7 +58,7 @@ No longer needed: the 700 6 × 2 mm skin magnets (PLAN.md parts list).
   It's in the skin's bed face, so it prints without supports.
 - **Clamped, not just glued (16 Dec).** A soft TPU **keeper** (4.2 × 3.2 mm, 0.8–7.1 mm tall to suit the skin's thickness there) sits in the seat under the sensor's back and stands on the tile top. Screwing the skin down squeezes it 0.3 mm, which holds the sensor up against the seat's ceiling. The glue only locates it. Keepers print in TPU from `print/hall_keepers/keepers_<pad>.3mf`, each at its sensor's place, so you can see which goes where.
 - **Fitting a sensor.** Bend the 3 leads down 90° about 1 mm from the body, with the branded face up. Solder the 100 nF across VCC (1) and GND (2) and the 3 wires, below the bend. Put a small drop of CA in the seat, press the sensor up into it with the legs in the slot, then push its keeper in under it.
-- **Under it, in the tile.** The tile is solid under the sensor body, as a column for the keeper to stand on. The wire hole (a 5.2 × 3.2 mm slot) is under the leg slot, so the capacitor and the 3 wires go down there. Each sensor's legs point whichever of 4 ways leaves the hole most room. The wires run along the tile underside into the cavity, like the piezo's. Every tile column is tied to a spoke or the rim, so none prints loose.
+- **Under it, in the tile.** The tile is solid under the sensor body, as a column for the keeper to stand on. The wire hole (a 5.2 × 3.2 mm slot) is under the leg slot, so the capacitor and the 3 wires go down there. Each sensor's legs point whichever of 4 ways leaves the hole most room. The wires run to the cavity in a 3.2 × 2.6 mm channel cut into the tile's underside (crossing spokes as notches), clear of the screw counterbores, pins and lid bosses: 1.7 m of channel over the 29 tiles. A sensor whose hole already opens into the cavity needs none. Every tile column is tied to a spoke or the rim, so none prints loose.
 - **The piezo moves off the centre** to make room: about 18 mm on the outer and central pads, 7–11 mm on the inner pads. It's still glued in its skin pocket, as before.
 - **Skins are screwed down.**
   - **Screws:** M2 × 6, from below through counterbored tile columns into pilots in the skin.
@@ -68,7 +68,9 @@ No longer needed: the 700 6 × 2 mm skin magnets (PLAN.md parts list).
 - **No magnets.** They would offset the sensors by several mT, and the two beside the piezo could saturate the centre sensor.
 - **Locating pins:** keep the 2 per pad, but print them (or use brass), not steel.
 
-**Not changed yet:** I0 and I4 still have no room for lid screw bosses (as before the Hall change). The lid board's layout needs a row for the ribbon and the 3V3H and GND buses (step H3).
+**Lid board (step H3, done 17 Dec):** every Hall tile's ribbon comes in through a 13.6 mm notch at the cavity's OUT end (the lid bosses keep clear of it). On outer and central lids: pin 1 3V3H to a new **3V3H well** with every sensor's VCC; pins 2, 8, 10 and every sensor's GND to the GND bus; pin 9 PZ to the OUT well (node B); H0–H4 spliced to the sensors' OUT wires. Roll the ribbon to pass the bowl's 6 mm hole.
+
+![lid](hall_lid_wiring.png)
 
 ## Circuit
 
@@ -77,7 +79,7 @@ No longer needed: the 700 6 × 2 mm skin magnets (PLAN.md parts list).
 **Per pad:**
 - **Sensors:** each has 3 wires (VCC, GND, OUT) to the **lid board** in the tile cavity.
 - **Lid board:** joins the sensors' VCC to a 3V3H bus and their GND to a GND bus, and still carries the piezo peak-hold circuit, unchanged (outer and central pads).
-- **Inner pads (I0–I4), 17 Dec:** too small for the piezo, a 36 mm circuit cavity, the centre sensor and skin screws (I0 had no screws or lid bosses, I4 one screw). Their peak-hold circuit (1 kΩ, 1N4728, 1N4148, 10 nF ∥ 1 MΩ) moves to the hub's P-I card, one per channel 0–4. The tile keeps a 24 × 14 mm **junction** cavity, placed under the piezo, where the ribbon is spliced (heatshrink) to the piezo and sensor wires; a plain lid closes it, and the ribbon leaves through one 13.6 mm notch. Pin 9 then carries the raw piezo, guarded by GND on pins 8 and 10. Each inner pad now has 3 skin screws (I4: 2), 2 pins and 2 lid screws. Inner skin screws stop 0.5 mm under the PLA face (under the 1.5 mm TPU top) because the inner skins are only 3.0–3.3 mm thick round the centre. Use A2 stainless screws: on I2 and I4 a lid screw is within 7 mm of the sensor.
+- **Inner pads (I0–I4), 17 Dec:** too small for the piezo, a 36 mm circuit cavity, the centre sensor and skin screws (I0 had no screws or lid bosses, I4 one screw). Their peak-hold circuit (1 kΩ, 1N4728, 1N4148, 10 nF ∥ 1 MΩ) moves to the hub's P-I card, one per channel 0–4. The tile keeps a 24 × 14 mm **junction** cavity, placed under the piezo, where the ribbon is spliced (heatshrink) to the piezo and sensor wires; a plain lid closes it, and the ribbon leaves through one 13.6 mm notch. Pin 9 then carries the raw piezo, guarded by GND on pins 8 and 10. Each inner pad now has 3 skin screws, 2 pins and 2 lid screws, except I4 (the smallest): 2 skin screws, 1 pin, 2 lid screws. Inner skin screws stop 0.5 mm under the PLA face (under the 1.5 mm TPU top) because the inner skins are only 3.0–3.3 mm thick round the centre. Use A2 stainless screws: on I2 and I4 a lid screw is within 7 mm of the sensor.
 - **Ribbon:** one 10-way ribbon runs to the hub. Pins: 1 3V3H, 2 GND, 3–7 H0–H4, 8 GND, 9 PZ (peak-hold node B; inner pads: the raw piezo), 10 GND. Central pads use H0–H2; inner pads use H0 only.
 
 ![hub](hall_hub_wiring.png)
@@ -133,7 +135,7 @@ Owner's idea (16 Dec): nothing hangs from the bowl, which is struck.
 
 Written 17 Dec, compiles (arduino-pico 6.5.0, board "Raspberry Pi Pico 2"); not yet run on hardware.
 - **Hub:** `../firmware/p2_hall/p2_hall.ino`. Its channel table `channels.h` is generated from `hall_channels.csv` by `python make_channels.py` (re-run it after `mux_sled.py`). USB serial: `?` settings, `b` baselines, `t<mV>` piezo threshold, `a<mT>` arming threshold, `s<pad>` streams a pad's Hall readings, `x` swaps the hand sign. **`d` is the H1 bench mode:** no muxes, one sensor (with its RC filter) straight on each of GP26–28, streaming mT at 1 kHz.
-- **Control box:** `../firmware/p2_box/p2_box.ino` (Tools > USB Stack: Adafruit TinyUSB). It takes the hub's `H` lines, sends USB-MIDI (channel 1 right stick or unknown, channel 2 left), and plays a simple 3-partial voice through I2S. **Check the I2S pins against your audio board** (defaults: Pimoroni Pico Audio Pack, DATA 9, BCLK 10, LRCLK 11). The OLED and knob aren't done.
+- **Control box:** `../firmware/p2_box/p2_box.ino` (Tools > USB Stack: Adafruit TinyUSB). It takes the hub's `H` lines, sends USB-MIDI (channel 1 right stick or unknown, channel 2 left), and plays a simple 3-partial voice through I2S. **Check the I2S pins against your audio board** (defaults: Pimoroni Pico Audio Pack, DATA 9, BCLK 10, LRCLK 11). Front panel: the SSD1306 OLED on I2C1 (SDA GP2, SCL GP3) shows the last hit; the EC11 knob (A GP6, B GP7, push GP8) runs a menu for volume, ring time, transpose and MIDI channel mode, saved in flash. Needs the Adafruit SSD1306 library.
 - Build from the command line: `arduino-cli compile --fqbn rp2040:rp2040:rpipico2 p2_hall` (box: `--fqbn rp2040:rp2040:rpipico2:usbstack=tinyusb p2_box`).
 
 The algorithm:
@@ -157,9 +159,9 @@ The owner's notes (16 Dec) also propose Nordic ESB from the sticks to a radio XI
 
 | Step | What | Output |
 | --- | --- | --- |
-| H1 | **Bench test.** Print `hall_test` and fit one DRV5055A1 (and an SS49E if you have one) into a skin sample. Wire it to a Pico ADC with the RC filter. Fit a tip magnet to one stick. Log B against tip position and angle, and the noise. This checks the model's reach and the noise figure before buying 101 sensors. | `results/H1_bench/` |
+| H1 | **Bench test.** Print `hall_test` and fit one DRV5055A1 (and an SS49E if you have one) into a skin sample. Wire it to a Pico ADC with the RC filter. Fit a tip magnet to one stick. Run `python h1_bench.py` (with `p2_hall` flashed: it uses the direct mode): noise, B against distance compared with the model, then free strikes. Note the A1 saturates at 21 mT, which the 5 × 10 N52 reaches inside about 11 mm: a direct hit saturates (detection and sign still work). | `results/H1_bench/` |
 | H2 | Stick tips: drill each tip on its axis for the magnet (5.2 × 10.5 mm; measure the rubber tip first), epoxy it in, **right stick N out, left stick S out** (mark them with a sensor or compass). Mark each stick. | |
-| H3 | Lid board: add the ribbon row and the 3V3H and GND buses to the lid layout (`piezo_module.scad`, `make_tiles.circuit_cuts`). | |
+| H3 | ~~Lid board: ribbon, 3V3H and GND buses~~ Done 17 Dec: `hall_lid_wiring.png`, `make_tiles.V3H_WELL`, wire channels in the tiles. | |
 | H4 | Build and wire one outer pad (O3) and one central pad (C3), plus 2 Hall sleds, 1 piezo sled and the hub sled. Tap test: Hall readings, crosstalk O3 ↔ C3. | `results/` |
 | H5 | Firmware as above; then the remaining pads. | |
 
@@ -167,4 +169,4 @@ Regenerate: `python hall_layout.py` (plan and figure, about 30 s), `cd ../hardwa
 
 ## Files
 
-`hall_field.py` (field model, `hall_field.png`), `hall_layout.py` (placement and scoring, `hall_layout.png`), `hall_circuit.py` (the two wiring figures), `hall_channels.csv` (every mux channel), `../hardware/hall_sensors.json` (per pad: piezo position and size, sensor positions), `../hardware/mux_sled.py`, `../hardware/hall_test.py`.
+`hall_field.py` (field model, `hall_field.png`), `hall_layout.py` (placement and scoring, `hall_layout.png`), `hall_circuit.py` (the pad, hub and lid wiring figures), `hall_channels.csv` (every mux channel), `../hardware/hall_sensors.json` (per pad: piezo position and size, sensor positions), `../hardware/mux_sled.py`, `../hardware/hall_test.py`.
