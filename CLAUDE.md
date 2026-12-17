@@ -114,8 +114,10 @@ Owner's brief: Hall sensors in every pad plus a magnet in each stick tip, which 
   - polarity is reliable only right over a sensor, so the IMU stays the main source for which hand;
   - predicted hit detection about 87% (simulated).
 - **Next:** bench test H1 with `print/hub_and_hall_test/` before buying sensors.
-- **Pre-existing:** I0 and I4 have no room for lid bosses.
-- **Firmware:** not written.
+- **17 Dec:** two Picos. The hub Pico scans; the control box Pico (Pico Audio) plays, and is the USB-MIDI device. They're joined by UART1 over the GX16 lead, which also carries 5 V and GND from the box.
+  - Filter cards are 46 × 46 mm (4 per 95 × 127 board).
+  - Inner pads I0–I4 have a 24 × 14 mm junction cavity. Their peak-hold circuit is on the hub's P-I card, and every pad now has its screws, pins and lid bosses (I4: 2 skin screws).
+- **Firmware:** `stage2_mockup/firmware/p2_hall` (hub; `d` = H1 bench mode) and `p2_box` (control box). Both compile; neither has run on hardware. DRV5055 order from Mouser: about 120 (owner, 17 Dec), so 19 spare; check the variant on the bag (A1 assumed: 60 mV/mT at 3.3 V, `SENS_MV_PER_MT` in p2_hall).
 
 ## Next steps
 

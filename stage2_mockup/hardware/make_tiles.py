@@ -65,6 +65,13 @@ MAX_OFFSET = 4.0    # a disc may sit up to this far off the pad centre to fit th
 SEAT_MARGIN = 1.0   # minimum material between the piezo seat and the rim's inner edge
 JOINT = (6.0, 1.6)  # notch for the black wire's solder joint on the brass rim: width, depth
 CAV = (36.0, 13.0)  # cavity interior, same as piezo_module.scad
+# 17 Dec: the inner pads (1200-1400 mm2) can't hold piezo + 36 mm circuit cavity + centre Hall
+# sensor + skin screws (I0 had no screws or lid bosses, I4 one screw). With Hall sensors their
+# peak-hold circuit moves to the hub's P-I card, and the tile keeps only a JUNCTION cavity where
+# the 10-way ribbon is spliced to the piezo and sensor wires (12.7 mm ribbon lies flat in it).
+CAV_JUNCTION = (24.0, 14.0)
+JUNCTION_RINGS = ("inner",)
+RIBBON_NOTCH = 13.6           # junction tiles: ribbon exit notch at the OUT end, width
 CAV_WALL = 1.6
 CAV_DEPTH = 4.4     # parts lie <= 3 mm tall
 CEIL = 1.6          # cavity ceiling: parts troughs / solder wells sink up to 0.8 into it
@@ -155,6 +162,8 @@ SCREW_L = 6.0                # M2 x 6 pan-head self-tappers (in hand)
 SCREW_BITE = (2.5, 4.0)      # thread into the skin: at least, at most. The tile's counterbore sets the
                              # floor under the head to SCREW_L - bite, so the tip stops ...
 SCREW_SKIN_LEFT = 0.8        # ... this far under the playing face (thin central and inner skins)
+SCREW_SKIN_LEFT_INNER = 0.5  # inner skins are 3.0-3.3 mm over most of their free area; the tip still
+                             # has 0.5 mm of PLA plus the 1.5 mm TPU top over it (sensors have 1.0)
 SCREW_PILOT_D = 1.6          # pilot in the skin's underside
 SCREW_SENSOR_GAP = 7.0       # screws and dowels this far (centre to centre) from any Hall sensor: use
                              # A2 stainless (barely magnetic) or brass where you can; steel bends the field
@@ -320,7 +329,9 @@ def plan_tile(t, sizes):
     ev = np.array([-eu[1], eu[0]])
     ang = np.degrees(np.arctan2(eu[1], eu[0]))
     to_pan = lambda u, v: c0 + u * eu + v * ev
-    cav_in = sh_rect(c0, CAV[0], CAV[1], ang)
+    junction = bool(t.get("hall")) and t["ring"] in JUNCTION_RINGS
+    cav = CAV_JUNCTION if junction else CAV
+    cav_in = sh_rect(c0, cav[0], cav[1], ang)
     cav_out = cav_in.buffer(CAV_WALL, join_style=2)
     warn = []
     inner = cell.buffer(-RIM_W)
@@ -334,11 +345,11 @@ def plan_tile(t, sizes):
     # under -> a hole in the floor, inside the ceramic pocket, clear of the parts, nearest the IN end
     wire_path, slot = None, None
     if not under:
-        wire_path = [pz, to_pan(-CAV[0] / 2 - CAV_WALL - WIRE[0], 0), to_pan(-CAV[0] / 2 + 1.0, 0)]
+        wire_path = [pz, to_pan(-cav[0] / 2 - CAV_WALL - WIRE[0], 0), to_pan(-cav[0] / 2 + 1.0, 0)]
     else:
         # wires leave the ceramic pocket along a groove in the top face (covered by the
         # skin) and drop through a hole at the IN end, beside the strain-relief post
-        slot = to_pan(IN_HOLE_U, 0)
+        slot = to_pan(-cav[0] / 2 + (IN_HOLE_U + CAV[0] / 2), 0)
         wire_path = None
     # label tab: against the hub, away from the cavity, clear of the wire channel
     keep_out = cav_out.buffer(0.8)
@@ -371,9 +382,68 @@ def plan_tile(t, sizes):
              mag=MAG_SMALL if t["ring"] in SMALL_MAG_RINGS else MAG,
              mag_boss=MAG_SMALL_BOSS_R if t["ring"] in SMALL_MAG_RINGS else MAG_BOSS_R,
              H=H_UNDER if under else H_BESIDE,
-             hall=[np.asarray(q, float) for q in t.get("hall", [])], ring=t["ring"], frame=t.get("frame"))
+             hall=[np.asarray(q, float) for q in t.get("hall", [])], ring=t["ring"], frame=t.get("frame"),
+             cav=cav, junction=junction, cav_out_u=cav[0] / 2 + CAV_WALL, post_u=-cav[0] / 2 + (CAV[0] / 2 + POST[0]))
     L["fix"] = plan_fixings(L)
     return L
+
+
+def _fix_score(L):
+    """How well a plan's fixings came out: (skin screws, lid screws, pins), compared as a tuple."""
+    F = L["fix"]
+    return (min(len(F.get("screws", [])), SKIN_SCREWS[L["ring"]]), len(F["lid"]), min(len(F["pins"]), 2))
+
+
+def repose_under(t, sizes):
+    """17 Dec: an UNDER tile's cavity was placed for the old, centred piezo. hall_layout.py moved
+    the piezo off centre to make room for the centre sensor, so on the inner pads piezo and cavity
+    ended up side by side and filled the tile (I0: no skin screws, no lid bosses; I4: 1 screw).
+    If the tile is short of fixings, try cavity poses that keep the ceramic over the cavity and
+    keep the one that fits the most. Deterministic, so make_tiles and make_view agree."""
+    if t["pose"]["layer"] != "under" or not t.get("hall"):
+        return t
+    L0 = plan_tile(t, sizes)
+    best = (_fix_score(L0), 0.0, t["pose"])
+    full = (SKIN_SCREWS[t["ring"]], 2, 2)
+    if best[0] == full and not L0["warn"]:
+        return t
+    pz, cell = np.asarray(L0["pz"]), L0["cell"]
+    for da in np.arange(0.0, 180.0, 15.0):
+        a = t["pose"]["angle"] + da
+        eu = np.array([np.cos(np.radians(a)), np.sin(np.radians(a))])
+        ev = np.array([-eu[1], eu[0]])
+        for du, dv in [(du, dv) for du in np.arange(-16.0, 16.01, 2.0) for dv in (-4.0, -2.0, 0.0, 2.0, 4.0)]:
+            c0 = pz + du * eu + dv * ev
+            cav = sh_rect(c0, L0["cav"][0], L0["cav"][1], a)     # cheap checks before a full plan
+            if not cav.buffer(-2.0).contains(Point(pz)) or not cell.contains(cav.buffer(1.0, join_style=2)):
+                continue
+            pose = dict(t["pose"], x=float(c0[0]), y=float(c0[1]), angle=float(a))
+            L = plan_tile(dict(t, pose=pose), sizes)
+            if (not L["cav_in"].buffer(-2.0).contains(Point(L["pz"]))
+                    or not L["cav_in"].contains(Point(L["slot"]))
+                    or Point(L["pz"]).distance(Point(L["slot"])) < L["hole_r"] + 2.5):
+                continue
+            if any("cavity" in w or "rim" in w for w in L["warn"]):
+                continue
+            key = (_fix_score(L), -np.hypot(du, dv) - da / 90.0, pose)
+            if key[:2] > best[:2]:
+                best = key
+    if best[2] is not t["pose"]:
+        t = dict(t, pose=best[2])
+    return t
+
+
+def apply_hall(tiles, hall_file=None, sizes=None):
+    """Copy each pad's Hall plan (moved piezo, disc, sensors) into its tile, and re-place the
+    cavity of under tiles to match (repose_under). Shared by make_tiles and make_view."""
+    hall = {h["pad"]: h for h in json.load(open(hall_file or HALL_FILE))}
+    sizes = sizes or disc_sizes()
+    out = []
+    for t in tiles:
+        h = hall[t["pad"]]
+        t = dict(t, piezo=h["piezo"], piezo_size=h["disc"], hall=h["hall"])
+        out.append(repose_under(t, sizes))
+    return out, hall
 
 
 def fps(cands, n, min_sep, fixed=()):
@@ -423,12 +493,13 @@ def plan_fixings(L):
     # lid screw bosses touch the cavity box. Beside tiles: up to the top of the box. Under
     # tiles: they stop below the ceramic pocket, so they may sit under it.
     r = LID_BOSS[0] / 2
-    ue, ve = CAV[0] / 2 + CAV_WALL + r - 0.4, CAV[1] / 2 + CAV_WALL + r - 0.4
+    cw, ch = L["cav"]
+    ue, ve = cw / 2 + CAV_WALL + r - 0.4, ch / 2 + CAV_WALL + r - 0.4
     lid_h = (L["H"] - POCKET - 0.6) if L["under"] else (L["H"] - RECESS)
     lid_keep = keep if L["under"] else keep.union(hole)
     lid_uv = None
-    for pair in (((-ue, 4.8), (ue, 0.0)), ((-CAV[0] / 4, ve), (CAV[0] / 4, -ve)), ((-CAV[0] / 4, -ve), (CAV[0] / 4, ve)),
-                 ((-ue + 3, ve - 1), (ue - 3, -ve + 1)), ((0, ve), (0, -ve))):
+    for pair in (((-ue, 4.8), (ue, 0.0)), ((-cw / 4, ve), (cw / 4, -ve)), ((-cw / 4, -ve), (cw / 4, ve)),
+                 ((-ue + 3, ve - 1), (ue - 3, -ve + 1)), ((0, ve), (0, -ve)), ((-ue, 0.0), (ue, 0.0))):
         circ = [Point(*tp(u, v)).buffer(r) for u, v in pair]
         if all(cell.buffer(-0.3).contains(c) and not c.intersects(lid_keep) and not c.intersects(L["cav_in"].buffer(0.3))
                for c in circ):
@@ -490,11 +561,12 @@ def plan_fixings_hall(L, keep, hole, taken, lid, lid_uv, lid_h):
     if SURF is not None and L["frame"] is not None and len(cand):
         from surface_cells import height_on_normal, OVERLAY_T
         th = np.nan_to_num(height_on_normal(SURF, L["frame"], cand[:, 0], cand[:, 1]) - OVERLAY_T, nan=0.0)
-    keep_c = th >= SCREW_BITE[0] + SCREW_SKIN_LEFT
+    left = SCREW_SKIN_LEFT_INNER if L["ring"] == "inner" else SCREW_SKIN_LEFT
+    keep_c = th >= SCREW_BITE[0] + left
     cand, th = cand[keep_c], th[keep_c]
     n = SKIN_SCREWS[L["ring"]]
     screws = fps(cand, n, 12.0 if L["ring"] != "inner" else 8.0)
-    bite = [float(np.clip(th[np.argmin(np.hypot(*(cand - q).T))] - SCREW_SKIN_LEFT, *SCREW_BITE)) for q in screws]
+    bite = [float(np.clip(th[np.argmin(np.hypot(*(cand - q).T))] - left, *SCREW_BITE)) for q in screws]
     if len(screws) < n:
         L["warn"].append(f"only {len(screws)} of {n} skin screws fit")
     taken2 = taken
@@ -595,11 +667,12 @@ def build_tile(t, L):
         solid = solid - slab(cs_circle(pz, L["hole_r"]), -1, H + 1)                  # ceramic hole, wires drop out
         wp = L["wire_path"]
         solid = solid - slab(cs_seg(wp[0], wp[1], WIRE[0]) + cs_seg(wp[1], wp[2], WIRE[0]), -1, WIRE[1])
-    u, v, d = POST
-    solid = solid + slab(cs_circle(tp(u, v), d / 2, 24), 0, CAV_DEPTH + 0.01)        # strain-relief post
-    # output end: SIG notch on the signal row, GND / GND-OUT notch on the bus row
-    for v, w in ((SIG_V, WIRE[0]), (GND_V, WIRE[0] + 1.0)):
-        solid = solid - slab(cs_rect(tp(CAV[0] / 2 + CAV_WALL / 2, v), CAV_WALL + 2, w, ang), -1, WIRE[1])
+    solid = solid + slab(cs_circle(tp(L["post_u"], POST[1]), POST[2] / 2, 24), 0, CAV_DEPTH + 0.01)   # strain-relief post
+    # output end: SIG notch on the signal row, GND / GND-OUT notch on the bus row (junction
+    # tiles: one notch for the flat ribbon)
+    cw = L["cav"][0]
+    for v, w in (((0.0, RIBBON_NOTCH),) if L["junction"] else ((SIG_V, WIRE[0]), (GND_V, WIRE[0] + 1.0))):
+        solid = solid - slab(cs_rect(tp(cw / 2 + CAV_WALL / 2, v), CAV_WALL + 2, w, ang), -1, WIRE[1])
     for q in F["mags"] + F["clamps"]:
         solid = solid - slab(cs_circle(q, L["mag"][0] / 2, 48), H - L["mag"][1], H + 1)
     for q in F["pins"]:
@@ -620,13 +693,15 @@ def build_lid(pad, L):
     its top, ears for 2 M2 x 6 self-tappers into the tile's lid bosses, pad name engraved
     underneath. The parts rest on it; unscrew it and the circuit comes out with it.
     Prints flat, face up, the way it goes on (u along x, v along y, seen from above)."""
-    w, h = CAV
+    w, h = L["cav"]
     shape = CrossSection.square((w + 2 * CAV_WALL, h + 2 * CAV_WALL), True)
     for uv in L["fix"]["lid_uv"]:
         shape = shape + cs_circle(uv, LID_BOSS[0] / 2 + 0.8, 48)
     shape = shape.hull()
-    m = slab(shape, 0, LID_T) - circuit_cuts()
-    m = m - slab(cs_circle(POST[:2], POST[2] / 2 + 0.3, 24), LID_T - 0.6, LID_T + 1)   # strain-relief post seats here
+    m = slab(shape, 0, LID_T)
+    if not L["junction"]:                       # junction lids: no circuit, the splices lie on a plain plate
+        m = m - circuit_cuts()
+    m = m - slab(cs_circle((L["post_u"], POST[1]), POST[2] / 2 + 0.3, 24), LID_T - 0.6, LID_T + 1)   # strain-relief post seats here
     for uv in L["fix"]["lid_uv"]:
         m = m - slab(cs_circle(uv, 1.2, 24), -1, LID_T + 1)            # M2 clearance
     m = m - slab(text_cs(pad, 5, (0, 0), mirror=True), -1, 0.5)
@@ -906,16 +981,16 @@ def render_sections(tiles, plans, pads, path):
                 ax.add_patch(PathPatch(MPath(verts, codes), fc="#d9c7a3", ec="#5a4a2a", lw=0.6))
             ax.add_patch(plt.Circle(L["pz"], L["disc_d"] / 2, fc="none", ec="#b7791f", ls="--", lw=1))
             tp = L["to_pan"]
-            if k == 1:
+            if k == 1 and not L["junction"]:
                 for (u, v, txt) in [((X_IN + X_A) / 2, SIG_V + 2.6, "R1 1k"), ((X_A + X_B) / 2, SIG_V + 2.6, "D1"),
                                     (X_A - 2.6, 0, "Z1"), (X_B + 0.8, 0, "R2"), (CAP[0], CAP[1], "C1"),
                                     (0, GND_V - 2.2, "GND bus")]:
                     q = tp(u, v)
                     ax.text(q[0], q[1], txt, fontsize=6.5, ha="center", va="center", color="#2b4c7e")
             if k == 2:
-                q = tp(-CAV[0] / 2 - 3, 0)
+                q = tp(-L["cav"][0] / 2 - 3, 0)
                 ax.text(*q, "IN", fontsize=8, color="#c53030", ha="center", fontweight="bold")
-                q = tp(CAV[0] / 2 + 4, 0)
+                q = tp(L["cav"][0] / 2 + 4, 0)
                 ax.text(*q, "OUT", fontsize=8, color="#c53030", ha="center", fontweight="bold")
             (bx0, by0, _), (bx1, by1, _) = np.asarray(m.bounding_box()).reshape(2, 3)
             half = max(bx1 - bx0, by1 - by0) / 2 + 3
@@ -961,10 +1036,7 @@ def main():
     if mode3d:
         SURF = surf
     if mode3d and os.path.exists(HALL_FILE) and "--no-hall" not in sys.argv:
-        hall = {h["pad"]: h for h in json.load(open(HALL_FILE))}
-        for t in tiles:
-            h = hall[t["pad"]]
-            t["piezo"], t["piezo_size"], t["hall"] = h["piezo"], h["disc"], h["hall"]
+        tiles, hall = apply_hall(tiles, HALL_FILE, sizes)
         print(f"Hall sensors from {os.path.basename(HALL_FILE)}: {sum(len(h['hall']) for h in hall.values())}, "
               "skins screwed down (no magnets)")
     plans = {t["pad"]: plan_tile(t, sizes) for t in tiles}
@@ -1040,7 +1112,7 @@ def build_carrier(tiles, plans, only):
     if "--reuse-carrier" in sys.argv and os.path.exists(cache):
         # the slow part (bowl + TPU booleans) from the last full run, as meshes
         # plain data only (Manifold meshes, CrossSections and functions don't pickle)
-        from manifold3d import Mesh, CrossSection
+        from manifold3d import Mesh
         d = pickle.load(open(cache, "rb"))
         back = lambda vt: Manifold(Mesh(vert_properties=np.asarray(vt[0], np.float32), tri_verts=np.asarray(vt[1], np.uint32)))
         tpu = {p: back(v) for p, v in d["tpu"].items()}

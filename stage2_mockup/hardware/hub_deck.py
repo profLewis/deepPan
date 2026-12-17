@@ -57,7 +57,9 @@ CLEAR = 3.4             # M3 clearance
 STRIP = (40.0, 3.0)     # splice strip under the ring's joints: width, thickness
 
 # sled layout
-SW, SD, SH = 73.2, 59.2, 13.6           # sled width (with ears), depth (with tie bar), height
+SW = MS.CARD[0] + 2 * MS.CLR + 2 * MS.WALL + 2 * MS.EAR    # sled width with ears
+SD = MS.CARD[1] + 2 * MS.CLR + 2 * MS.WALL + 6.0           # sled depth with the tie bar
+SH = 13.6                                                  # sled height
 HUB = (128.0, 64.0)
 M_IN = 3.0              # sled to door edge / to the door's centre line
 XM = SW + 2 * M_IN                      # middle door half-width: 79.2

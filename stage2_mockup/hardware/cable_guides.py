@@ -58,7 +58,7 @@ def wire_hole(t, L):
     """The bowl wire hole's top centre (drum frame)."""
     import carrier as CR
     O, e1, e2, n = frame(t)
-    a, b = L["to_pan"](CR.CAV_OUT_U + CR.WIRE_HOLE_R - 1.0, 0.0)
+    a, b = L["to_pan"](L.get("cav_out_u", CR.CAV_OUT_U) + CR.WIRE_HOLE_R - 1.0, 0.0)
     return O + a * e1 + b * e2 + (-L["H"]) * n
 
 

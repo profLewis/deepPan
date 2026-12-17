@@ -230,7 +230,7 @@ def build(tiles, plans):
         # screw heads sit in a pocket in the TPU sheet only. To service a circuit: skin off,
         # tile out of its tray (not glued), unscrew the lid.
         holes[p] = cs_poly(lid_outline(L).buffer(LID_CLEAR, join_style=2))
-        ex = L["to_pan"](CAV_OUT_U + WIRE_HOLE_R - 1.0, 0.0)
+        ex = L["to_pan"](L.get("cav_out_u", CAV_OUT_U) + WIRE_HOLE_R - 1.0, 0.0)
         hole_col[p] = (local_slab(holes[p], seat[p] - 0.01, -L["H"], t)
                        + local_slab(cs_poly(Point(*ex).buffer(WIRE_HOLE_R, 32)), seat[p] - 120.0, -L["H"], t))
     _t("pads and keep-outs")

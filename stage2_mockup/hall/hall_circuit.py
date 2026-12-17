@@ -46,7 +46,7 @@ def pad_figure():
     box(ax, 5.4, 0.6, 3.4, 5.0, "", fc="#e8eef6", ec="#506080")
     ax.text(7.1, 5.35, "LID BOARD (tile cavity)", ha="center", fontsize=8, weight="bold")
     ax.text(7.1, 4.9, "3V3H bus      GND bus", ha="center", fontsize=7)
-    ax.text(7.1, 1.85, "piezo peak-hold (unchanged):\n1 kOhm, 1N4728 zener, 1N4148,\n10 nF || 1 MOhm", ha="center", fontsize=7)
+    ax.text(7.1, 1.85, "piezo peak-hold (unchanged; inner\npads: on the hub P-I card):\n1 kOhm, 1N4728 zener, 1N4148,\n10 nF || 1 MOhm", ha="center", fontsize=7)
     # wires sensor -> lid
     for k in range(3):
         x = 0.6 + k * 1.4
@@ -58,7 +58,7 @@ def pad_figure():
     wire(ax, [(2.2, 1.2), (5.4, 1.2)], COL["gnd"], label="black", lx=2.5, ly=0.9)
     # ribbon
     pins = [("1", "3V3H", "3v3h"), ("2", "GND", "gnd"), ("3", "H0", "sig"), ("4", "H1", "sig"), ("5", "H2", "sig"),
-            ("6", "H3", "sig"), ("7", "H4", "sig"), ("8", "GND", "gnd"), ("9", "PZ (node B)", "pz"), ("10", "GND", "gnd")]
+            ("6", "H3", "sig"), ("7", "H4", "sig"), ("8", "GND", "gnd"), ("9", "PZ (node B; inner: raw)", "pz"), ("10", "GND", "gnd")]
     ax.text(9.95, 6.55, "10-way ribbon, pad to hub\n(28 AWG; soldered at the lid)", ha="center", fontsize=8, weight="bold")
     for i, (n, s, c) in enumerate(pins):
         y = 6.0 - i * 0.52
@@ -67,7 +67,7 @@ def pad_figure():
     ax.plot([11.2, 11.2], [0.3, 7.0], "k--", lw=0.8)
     # hub end
     box(ax, 11.4, 4.4, 1.5, 1.6, "Hall sled\nRC filter per\nchannel:\n1 kOhm series,\n100 nF to GND\n-> mux Cn", fc="#dff0e4", fs=6.5)
-    box(ax, 11.4, 1.4, 1.5, 1.3, "piezo sled\nPZ -> mux Cn\n(no filter: the\n10 nF holds it)", fc="#fbefd0", fs=6.5)
+    box(ax, 11.4, 1.1, 1.5, 1.6, "piezo sled\nPZ -> mux Cn\n(no filter: the\n10 nF holds it;\nP-I: peak-hold\nfor I0-I4 here)", fc="#fbefd0", fs=6.5)
     box(ax, 11.4, 2.9, 1.5, 1.2, "hub sled\nbus card:\n3V3H_A or _B,\nGND", fc="#f6d6d6", fs=6.5)
     ax.text(0.2, 0.25, "Sensor face: branded side up, toward the stick. DRV5055: B > 0 (output rises) for a SOUTH pole at the "
             "branded face. Right stick N-out reads DOWN, left stick S-out reads UP (the firmware learns the sign).",
@@ -79,14 +79,19 @@ def hub_figure():
     fig, ax = plt.subplots(figsize=(13, 8))
     ax.set_xlim(0, 13); ax.set_ylim(-0.3, 8); ax.axis("off")
     ax.set_title("Hub: Pico 2, 10 x CD74HC4067 on 3 ADC lines, 2 Hall supply rails", fontsize=11)
-    box(ax, 0.2, 6.7, 1.8, 0.9, "5 V 2 A supply\n(USB-C brick)", fc="#ffe6cc")
+    box(ax, 0.2, 6.7, 1.8, 0.9, "5 V 2 A supply\n(in at control box)", fc="#ffe6cc")
     box(ax, 2.6, 7.3, 2.6, 0.55, "AMS1117-3.3 A -> 3V3H_A (outer pads, 60 sensors)", fc="#f6d6d6", fs=6.5)
     box(ax, 2.6, 6.65, 2.6, 0.55, "AMS1117-3.3 B -> 3V3H_B (central + inner, 41)", fc="#f6d6d6", fs=6.5)
     wire(ax, [(2.0, 7.15), (2.6, 7.57)], COL["5v"]); wire(ax, [(2.0, 7.15), (2.6, 6.92)], COL["5v"])
     box(ax, 0.2, 2.2, 2.6, 3.6, "PICO 2\n\nGP10-13: S0-S3 (all muxes)\nGP14: EN0  GP15: EN1\nGP16: EN2  GP17: EN3\n"
         "GP26 ADC0: piezo line\nGP27 ADC1: Hall outer line\nGP28 ADC2: Hall C+I line\n\n3V3(OUT): mux VCC\nVSYS <- 5 V via 1N5817\n"
-        "USB: MIDI + serial to the computer\nGP0/GP1 UART: spare (ESB radio XIAO)", fc="#e3ecfa", fs=7)
-    wire(ax, [(1.1, 6.7), (1.1, 5.8)], COL["5v"], label=" 5 V -> 1N5817 -> VSYS", lx=1.15, ly=6.2)
+        "GP4/GP5 UART1: hits -> control box\nUSB: flashing + logging\nGP0/GP1 UART0: spare (ESB XIAO)", fc="#e3ecfa", fs=7)
+    wire(ax, [(1.1, 6.7), (1.1, 5.8)], COL["5v"], label=" 5 V", lx=1.15, ly=6.2)
+    box(ax, 6.0, 6.75, 4.2, 1.05, "CONTROL BOX (in the wall): 2nd Pico 2 on the Pico Audio board\n"
+        "plays each hit, OLED + knob, USB-MIDI to the computer\n"
+        "lead (GX16-10): 5 V x2, GND x2, hub GP4 TX -> box GP1 RX,\nbox GP0 TX -> hub GP5 RX (1 Mbaud), 4 spare",
+        fc="#ede3fa", fs=6.5)
+    wire(ax, [(6.0, 7.0), (5.5, 7.0), (5.5, 6.62), (2.45, 6.62), (2.45, 5.0), (2.8, 5.0)], "#7a4fb5", lw=1.4)
     lines = [("ADC0 GP26  (piezo)", ["P-O\nEN0\nO0-O11", "P-C\nEN1\nC0-C11", "P-I\nEN2\nI0-I4"], COL["pz"], 5.4),
              ("ADC1 GP27  (Hall, outer)", ["H-O0\nEN0\nO0-O2", "H-O1\nEN1\nO3-O5", "H-O2\nEN2\nO6-O8", "H-O3\nEN3\nO9-O11"], COL["sig"], 3.6),
              ("ADC2 GP28  (Hall, central + inner)", ["H-C0\nEN0\nC0-C4", "H-C1\nEN1\nC5-C9", "H-C2\nEN2\nC10 C11\nI0-I4"], COL["sig"], 1.8)]

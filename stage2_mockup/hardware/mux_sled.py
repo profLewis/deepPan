@@ -3,7 +3,9 @@
 
 Replaces the 3 stacked mux_box.scad boxes: 10 muxes now (3 piezo, 7 Hall), see ../hall/HALL.md.
 Each mux breakout (TS-YM-305 style, 41 x 18.5 mm) plugs onto a stripboard FILTER CARD
-(CARD below) that carries the per-channel RC filters (Hall cards) or plain links (piezo cards).
+(CARD below) that carries the per-channel RC filters (Hall cards) or plain links (P-O, P-C piezo cards). The P-I card carries the
+inner pads' peak-hold circuits (1k, 1N4728, 1N4148, 10 nF || 1M on channels 0-4): their tiles only
+have a junction cavity (make_tiles.CAV_JUNCTION).
 Each card sits in an open-top printed SLED:
 
   * 4 posts for the card (M2 x 6 self-tappers through 2.2 mm holes drilled in the card corners)
@@ -34,10 +36,12 @@ OUT = os.path.join(HERE, "print", "mux_sleds")
 HALL = os.path.join(HERE, "hall_sensors.json")
 
 # ---------------- parts (measure yours) ----------------
-CARD = (52.0, 48.0, 1.6)    # stripboard filter card: x along the comb, y front to back, thickness
+CARD = (46.0, 46.0, 1.6)    # stripboard filter card: x along the comb, y front to back, thickness.
+                            # 46 x 46 (17 Dec): 4 cards from a 95 x 127 board whichever way its
+                            # strips run (2 x 46 + saw cuts in 95). Channel strips run front to back.
 CARD_HOLE_IN = 3.0          # card corner holes this far in from each edge
 PITCH = 2.54
-COMB_X0 = (52.0 - 15 * PITCH) / 2   # channel 0 input strip, from the card's left edge
+COMB_X0 = (CARD[0] - 15 * PITCH) / 2   # channel 0 input strip, from the card's left edge
 PICO = (51.0, 21.0, (47.0, 11.4), 2.1)    # Pico 2: L, W, hole grid, hole diameter
 REG = (23.0, 12.0)          # AMS1117-3.3 module pocket (blue 3-pin modules are about 22 x 11)
 TERM = (11.0, 8.5)          # 2-way 5.08 mm screw terminal for the 5 V supply

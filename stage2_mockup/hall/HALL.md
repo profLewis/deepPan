@@ -37,7 +37,7 @@ The field model treats the tip magnet as an axial cylinder (surface-charge model
 | 1 kΩ + 100 nF | 101 each | RC filter per Hall channel on the filter cards (fc 1.6 kHz) |
 | 10 kΩ | 4 | Two rail-monitor dividers |
 | CD74HC4067 breakout (TS-YM-305 style) | 10 (3 in hand) | 3 piezo, 7 Hall |
-| Stripboard | 10 cards, 52 × 48 mm | Filter cards (piezo cards: links only) |
+| Stripboard | 10 cards, 46 × 46 mm (4 per 95 × 127 board) | Filter cards (P-O and P-C piezo cards: links only; P-I carries the inner pads' peak-hold) |
 | AMS1117-3.3 module | 2 | 3V3H_A (outer, 60 sensors, about 360 mA) and 3V3H_B (central + inner, 41, about 250 mA) |
 | 5 V 2 A USB-C supply + USB-C breakout, 1N5817 | 1 each | The Halls draw about 0.6 A, too much for the computer's USB |
 | 10-way ribbon cable, 28 AWG | about 15 m | One per pad, pad to hub (lengths from `../hardware/wire_lengths.csv`) |
@@ -76,8 +76,9 @@ No longer needed: the 700 6 × 2 mm skin magnets (PLAN.md parts list).
 
 **Per pad:**
 - **Sensors:** each has 3 wires (VCC, GND, OUT) to the **lid board** in the tile cavity.
-- **Lid board:** joins the sensors' VCC to a 3V3H bus and their GND to a GND bus, and still carries the piezo peak-hold circuit, unchanged.
-- **Ribbon:** one 10-way ribbon runs to the hub. Pins: 1 3V3H, 2 GND, 3–7 H0–H4, 8 GND, 9 PZ (peak-hold node B), 10 GND. Central pads use H0–H2; inner pads use H0 only.
+- **Lid board:** joins the sensors' VCC to a 3V3H bus and their GND to a GND bus, and still carries the piezo peak-hold circuit, unchanged (outer and central pads).
+- **Inner pads (I0–I4), 17 Dec:** too small for the piezo, a 36 mm circuit cavity, the centre sensor and skin screws (I0 had no screws or lid bosses, I4 one screw). Their peak-hold circuit (1 kΩ, 1N4728, 1N4148, 10 nF ∥ 1 MΩ) moves to the hub's P-I card, one per channel 0–4. The tile keeps a 24 × 14 mm **junction** cavity, placed under the piezo, where the ribbon is spliced (heatshrink) to the piezo and sensor wires; a plain lid closes it, and the ribbon leaves through one 13.6 mm notch. Pin 9 then carries the raw piezo, guarded by GND on pins 8 and 10. Each inner pad now has 3 skin screws (I4: 2), 2 pins and 2 lid screws. Inner skin screws stop 0.5 mm under the PLA face (under the 1.5 mm TPU top) because the inner skins are only 3.0–3.3 mm thick round the centre. Use A2 stainless screws: on I2 and I4 a lid screw is within 7 mm of the sensor.
+- **Ribbon:** one 10-way ribbon runs to the hub. Pins: 1 3V3H, 2 GND, 3–7 H0–H4, 8 GND, 9 PZ (peak-hold node B; inner pads: the raw piezo), 10 GND. Central pads use H0–H2; inner pads use H0 only.
 
 ![hub](hall_hub_wiring.png)
 
@@ -93,7 +94,9 @@ No longer needed: the 700 6 × 2 mm skin magnets (PLAN.md parts list).
   - H-O0 reads 3V3H_A/2 and H-C0 reads 3V3H_B/2, for ratiometric correction (the sensors track their own supply, while the ADC uses the Pico's 3.3 V);
   - H-O1 and H-C1 read GND;
   - all other unused channels are tied to GND.
-- **Power:** 5 V 2 A in.
+- **Two Picos:** the hub Pico on the bottom plate does all the sensing. The control box's Pico, on the Pico Audio board, plays the sound, runs the OLED and knob, and is the USB-MIDI device for the computer. The hub sends each hit to the box over a UART at 1 Mbaud: hub GP4 TX to box GP1 RX, and box GP0 TX to hub GP5 RX. The hub's own USB is for flashing and logging, with its door dropped.
+- **Control lead (GX16-10 at the box):** pins 1–2 5 V, 3–4 GND, 5 hub TX, 6 box TX; 7–10 spare.
+- **Power:** a 5 V 2 A brick into the control box, then down the lead to the hub. The battery option in the box (PowerBoost 1000C, 1 A) can't run the hub as well: it's for the box on its own.
   - One AMS1117-3.3 per Hall rail.
   - The Pico's VSYS gets 5 V through a 1N5817.
   - The muxes run from the Pico's 3V3.
@@ -101,7 +104,7 @@ No longer needed: the 700 6 × 2 mm skin magnets (PLAN.md parts list).
 
 ## Mux sleds (`../hardware/mux_sled.py`)
 
-Each mux breakout plugs onto a 52 × 48 mm stripboard **filter card**, held in an open-top **sled** that's 73 × 59 × 14 mm with its ears:
+Each mux breakout plugs onto a 46 × 46 mm stripboard **filter card**, held in an open-top **sled** that's 67 × 57 × 14 mm with its ears and tie bar. Cut the cards so the copper strips run front to back (16 channel strips, plus a spare strip each side); 4 come from a 95 × 127 board whichever way its strips run. The corner holes nick the ends of strips 0 and 15, so solder the pad wires at least 6 mm in from the front edge. Each sled has:
 - 4 card posts (M2 self-tappers);
 - a 16-slot numbered **comb** on the front wall for the pad wires, with a cable-tie bar outside it for the ribbons;
 - a back-wall notch for the 8-wire control lead;
@@ -112,7 +115,7 @@ Each mux breakout plugs onto a 52 × 48 mm stripboard **filter card**, held in a
 The **hub sled** (128 × 64 mm) holds the Pico 2 on its 4 holes, the two AMS1117 modules, the 5 V terminal and a bus card, with cable-tie slots. **Measure your regulator modules, terminal and breakouts:** the sizes are at the top of `mux_sled.py`.
 
 Bambu projects:
-- `print/mux_sleds/mux_sleds_PLA.3mf`: all 10 sleds on one plate, 4 h 43 min, 138 g;
+- `print/mux_sleds/mux_sleds_PLA.3mf`: all 10 sleds on one plate, 4 h 22 min, 123 g;
 - `print/hub_and_hall_test/`: the hub sled (45 min) and the Hall test pieces (45 min).
 
 None needs supports and none raises slicer warnings.
@@ -121,12 +124,19 @@ None needs supports and none raises slicer warnings.
 
 Owner's idea (16 Dec): nothing hangs from the bowl, which is struck.
 - **Ring plate:** 3 mm PLA in 4 quarters (each fits the bed), joined underneath by 4 splice strips (M3 bolts + nuts). It rests on a 5 mm **lip** round the inside of the wall's bottom edge (`wall.py`), held by 14 M3 bolts + nuts. A cut-out keeps the control box free to slide out.
-- **Opening and frame:** a 325 × 214 mm opening in the middle, with a 7 mm frame round it holding M3 heat-set inserts.
+- **Opening and frame:** a 301 × 204 mm opening in the middle, with a 7 mm frame round it holding M3 heat-set inserts.
 - **3 doors** screw up into the frame from below (10 screws in all). The middle door carries the hub sled and 4 mux sleds; each side door carries 3. No sled straddles two doors. Undo a door's screws and it drops down on its ribbons, so leave about 100 mm of slack in each.
 - **Ribbons:** a pad outside the opening drops its ribbon straight onto the ring plate. A pad over the opening runs its ribbon outward in loops on the bowl's underside (33 loops) to past the opening's edge, then drops. On the plate the ribbons follow a path round the frame, held by 12 printed clips, to their sleds' combs.
 - **Print files:** `../hardware/print/bottom_plate/`. Picture: `../hardware/renders/hub_deck_view.png`.
 
-## Firmware (pad controller, Pico 2): to write
+## Firmware (hub Pico 2)
+
+Written 17 Dec, compiles (arduino-pico 6.5.0, board "Raspberry Pi Pico 2"); not yet run on hardware.
+- **Hub:** `../firmware/p2_hall/p2_hall.ino`. Its channel table `channels.h` is generated from `hall_channels.csv` by `python make_channels.py` (re-run it after `mux_sled.py`). USB serial: `?` settings, `b` baselines, `t<mV>` piezo threshold, `a<mT>` arming threshold, `s<pad>` streams a pad's Hall readings, `x` swaps the hand sign. **`d` is the H1 bench mode:** no muxes, one sensor (with its RC filter) straight on each of GP26–28, streaming mT at 1 kHz.
+- **Control box:** `../firmware/p2_box/p2_box.ino` (Tools > USB Stack: Adafruit TinyUSB). It takes the hub's `H` lines, sends USB-MIDI (channel 1 right stick or unknown, channel 2 left), and plays a simple 3-partial voice through I2S. **Check the I2S pins against your audio board** (defaults: Pimoroni Pico Audio Pack, DATA 9, BCLK 10, LRCLK 11). The OLED and knob aren't done.
+- Build from the command line: `arduino-cli compile --fqbn rp2040:rp2040:rpipico2 p2_hall` (box: `--fqbn rp2040:rp2040:rpipico2:usbstack=tinyusb p2_box`).
+
+The algorithm:
 
 1. **Boot:** take 200 scans and keep each Hall channel's median as its baseline. Track it afterwards with a slow average (about 2 s), frozen while the channel is far from baseline.
 2. **Every scan:**
@@ -138,7 +148,7 @@ Owner's idea (16 Dec): nothing hangs from the bowl, which is struck.
    - **Hit pad:** the armed candidate with the highest score.
    - **No candidate armed:** count it as crosstalk if another pad has a clearly bigger score; otherwise fall back to the piezo peak (and the IMU when fused).
 5. **Hand:** the sign of ΔB at the strongest sensor, used only when |ΔB| > 3 mT. Check it against which stick's IMU felt the impact.
-6. **Output:** USB-MIDI note on and off, velocity from the piezo peak (and the stick gyro when fused), 25–35 ms retrigger mask per pad.
+6. **Output:** a hit message over the UART to the control box (pad, velocity from the piezo peak, and the stick gyro when fused; hand), 25–35 ms retrigger mask per pad. The box plays it and sends USB-MIDI note on and off.
 7. **Logging:** send every hit with all its Hall readings to the host, for the calibration loop. The sensor pattern also gives a rough strike position.
 
 The owner's notes (16 Dec) also propose Nordic ESB from the sticks to a radio XIAO at the hub (about 1–2 ms) in place of BLE. The hub sled keeps the Pico's UART (GP0/GP1) free for that.

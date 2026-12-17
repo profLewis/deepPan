@@ -186,7 +186,11 @@ def control_box():
     # control box (owner's idea, 5 Dec): Pico 2 on the Pico Audio board, speaker, OLED, knob,
     # LiPo + charger. It sits in an opening in the drum's side (wall.py, CTRL_THETA) on 2 rails,
     # front flush with the outside; it slides out to sit beside the drum on its lead.
-    # One 9-core lead joins it to the hub: SIG x 3, S0-S3, 3V3, GND (GX16-10 plug at the box).
+    # Two Picos (17 Dec): the HUB Pico (bottom plate) scans the 10 muxes and sends each hit over a
+    # UART at 1 Mbaud; this box's Pico (on the Pico Audio board) plays it, runs OLED and knob, and
+    # is the USB-MIDI device for the computer. One lead (GX16-10 at the box) joins them: 5 V x 2,
+    # GND x 2 (the 5 V 2 A supply comes in at the box and feeds the hub), hub UART1 TX/RX (GP4/GP5)
+    # to the box's UART0 RX/TX (GP1/GP0), 4 spare. The hub's own USB is for flashing and logging.
     # Built here round the origin, front face +z, then turned and moved into the opening.
     yb = 0.0
     shell = Manifold.cube(CTRL_BOX, True)
@@ -353,15 +357,12 @@ def chunks(V, F):
 
 def main():
     tiles = json.load(open(os.path.join(HERE, "tiles3d.json")))
-    tmap = {t["pad"]: t for t in tiles}
     sizes = MT.disc_sizes()
     surf = Surface()
     MT.SURF = surf
-    if os.path.exists(MT.HALL_FILE):          # Hall plan: piezo moved, sensors (as make_tiles.py)
-        hall = {h["pad"]: h for h in json.load(open(MT.HALL_FILE))}
-        for t in tiles:
-            h = hall[t["pad"]]
-            t["piezo"], t["piezo_size"], t["hall"] = h["piezo"], h["disc"], h["hall"]
+    if os.path.exists(MT.HALL_FILE):          # Hall plan: piezo moved, sensors, cavities re-placed (as make_tiles.py)
+        tiles, hall = MT.apply_hall(tiles, MT.HALL_FILE, sizes)
+    tmap = {t["pad"]: t for t in tiles}
     glb = trimesh.load(os.path.join(HERE, "print", "assembly", "assembly.glb"), process=False)
     parts = []          # (pad, ring, kind, n, count, V, F)
 
@@ -397,7 +398,7 @@ def main():
             if len(F):
                 add(t["pad"], kind, to_world(t, V), F, count)
         import carrier as CR
-        c = np.asarray(L["to_pan"](CR.CAV_OUT_U + CR.WIRE_HOLE_R - 1.0, 0.0), float)   # the bowl's wire hole
+        c = np.asarray(L["to_pan"](L.get("cav_out_u", CR.CAV_OUT_U) + CR.WIRE_HOLE_R - 1.0, 0.0), float)   # the bowl's wire hole
         lids[t["pad"]] = to_world(t, [[c[0], c[1], -L["H"] - 0.5]])[0]
     hub_parts, wires = electronics(tiles, lids, np.vstack(bowl))
     for sub, name, kind in (("wall", "wall_world.glb", "wallp"), ("wall", "rails_world.glb", "rail"),

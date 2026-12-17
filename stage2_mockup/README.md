@@ -18,7 +18,7 @@ Part of [deepPan](../README.md). References in brackets point to [REFERENCES.md]
 
 | Part | Qty | Have? | Note |
 | --- | --- | --- | --- |
-| Raspberry Pi Pico 2 | 1 | yes (2) | ADC0/1/2 (GP26/27/28) read the three muxes; GP10–GP13 drive S0–S3 |
+| Raspberry Pi Pico 2 | 2 | yes (2) | Hub Pico: ADC0/1/2 (GP26/27/28) read the muxes, GP10–GP13 drive S0–S3 (Hall version: `hall/HALL.md`). Control box Pico on the Pico Audio board: sound, OLED, knob, USB-MIDI; hits reach it over a UART |
 | CD74HC4067 16:1 analog mux breakout | 3 | no | One per ring: outer O0–O11 → ADC0, central C0–C11 → ADC1, inner I0–I4 → ADC2; 3V3, EN to GND, 100 nF decoupling |
 | Piezo disc | 29 | 9 | One per pad, under the centre |
 | Input clamp per pad: 1N4728 (3.3 V, 1 W zener) | 29 | yes (1N4728–1N4737 kit) | Protects the mux and ADC: see below |
