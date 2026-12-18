@@ -425,10 +425,10 @@ void loop() {
     static uint32_t lastBleDiagMs = 0;
     if (nowMs - lastBleDiagMs >= 1000) {
         lastBleDiagMs = nowMs;
-        Serial.print("BLE connected: ");
-        Serial.print(Bluefruit.connected() ? "YES" : "NO");
-        Serial.print(" | Advertising: ");
-        Serial.println(Bluefruit.Advertising.isRunning() ? "YES" : "NO");
+        //Serial.print("BLE connected: ");
+        //Serial.print(Bluefruit.connected() ? "YES" : "NO");
+        //Serial.print(" | Advertising: ");
+        //Serial.println(Bluefruit.Advertising.isRunning() ? "YES" : "NO");
     }
 #endif
     uint8_t st;
@@ -519,7 +519,7 @@ void loop() {
             }
 #if DEBUG_SERIAL
             { static uint32_t n = 0, t0 = 0, lost = 0; n++; if (dt > 1.5f * SAMPLE_PERIOD_S) lost++;
-              if (nowMs - t0 >= 1000) { Serial.printf("rate %lu Hz, lost %lu\n", n, lost); n = 0; lost = 0; t0 = nowMs; } }
+              if (0 && nowMs - t0 >= 1000) { Serial.printf("rate %lu Hz, lost %lu\n", n, lost); n = 0; lost = 0; t0 = nowMs; } }
 #endif
             // swing history, after the trigger test so the impact sample isn't in it
             preGyro[preIdx] = gyroMag; preIdx = (preIdx + 1) % PRE_N;
