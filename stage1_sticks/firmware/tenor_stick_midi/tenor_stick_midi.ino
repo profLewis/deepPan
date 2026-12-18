@@ -61,7 +61,7 @@
 #define SLEEP_TIMEOUT_MS   180000UL
 #define WAKE_THRESH_LSB    48                // x 2 g / 64 = 1.5 g (accel at +-2 g in sleep)
 #ifndef DEBUG_SERIAL
-#define DEBUG_SERIAL       0
+#define DEBUG_SERIAL       1
 #endif
 //                 // 1: print each hit on USB serial
 
@@ -90,16 +90,97 @@ static bool writeReg(uint8_t reg, uint8_t val) {
     return imu->endTransmission() == 0;
 }
 static bool readRegs(uint8_t reg, uint8_t *buf, uint8_t n) {
-    imu->beginTransmission(IMU_ADDR); imu->write(reg);
-    if (imu->endTransmission(false) != 0) return false;
-    if (imu->requestFrom(IMU_ADDR, n) != n) return false;
+#if DEBUG_SERIAL
+//    Serial.println("READ 1: begin transmission");
+//    Serial.flush();
+#endif
+
+    imu->beginTransmission(IMU_ADDR);
+    imu->write(reg);
+
+#if DEBUG_SERIAL
+//    Serial.println("READ 2: before endTransmission");
+//    Serial.flush();
+#endif
+
+    uint8_t err = imu->endTransmission();
+
+#if DEBUG_SERIAL
+//    Serial.print("READ 3: endTransmission returned ");
+//    Serial.println(err);
+//    Serial.flush();
+#endif
+
+    if (err != 0) return false;
+
+    uint8_t got = imu->requestFrom(IMU_ADDR, n);
+
+#if DEBUG_SERIAL
+//    Serial.print("READ 4: requestFrom returned ");
+//    Serial.println(got);
+//    Serial.flush();
+#endif
+
+    if (got != n) return false;
+
     for (uint8_t i = 0; i < n; i++) buf[i] = imu->read();
     return true;
 }
 static bool probe(TwoWire *w) {
-    imu = w; imu->begin(); imu->setClock(400000);
+#if DEBUG_SERIAL
+    Serial.println("PROBE 1: starting Wire");
+    Serial.flush();
+#endif
+
+    imu = w;
+    imu->begin();
+    pinMode(PIN_WIRE1_SDA, INPUT_PULLUP);
+    pinMode(PIN_WIRE1_SCL, INPUT_PULLUP);
+    delay(10);
+
+    Serial.print("SDA level: ");
+    Serial.println(digitalRead(PIN_WIRE1_SDA));
+    Serial.print("SCL level: ");
+    Serial.println(digitalRead(PIN_WIRE1_SCL));
+    Serial.flush();
+#if DEBUG_SERIAL
+    Serial.print("I2C bus: ");
+    Serial.print("Wire1 SDA pin = ");
+    Serial.println(PIN_WIRE1_SDA);
+    Serial.print("Wire1 SCL pin = ");
+    Serial.println(PIN_WIRE1_SCL);
+    Serial.flush();
+#if defined(WIRE_INTERFACES_COUNT) && WIRE_INTERFACES_COUNT > 1
+    Serial.println(w == &Wire1 ? "Wire1" : "Wire");
+#else
+    Serial.println("Wire");
+#endif
+    Serial.flush();
+#endif
+
+#if DEBUG_SERIAL
+    Serial.println("PROBE 2: Wire started");
+    Serial.flush();
+#endif
+
+    imu->setClock(400000);
+
+#if DEBUG_SERIAL
+    Serial.println("PROBE 3: clock set");
+    Serial.flush();
+#endif
+
     uint8_t id = 0;
-    return readRegs(WHO_AM_I, &id, 1) && id == 0x6A;
+    bool result = readRegs(WHO_AM_I, &id, 1);
+
+#if DEBUG_SERIAL
+    Serial.println("PROBE 4: register read returned");
+    Serial.print("WHO_AM_I = 0x");
+    Serial.println(id, HEX);
+    Serial.flush();
+#endif
+
+    return result && id == 0x6A;
 }
 
 // ---------------- BLE ----------------
@@ -222,7 +303,14 @@ static void sleepUntilShaken() {
 }
 
 static void fail() {
-    while (true) { digitalWrite(LED_RED, LOW); delay(100); digitalWrite(LED_RED, HIGH); delay(400); }
+#if DEBUG_SERIAL
+    Serial.println("FAIL: IMU or sensor configuration");
+    Serial.flush();
+#endif
+    while (true) {
+        digitalWrite(LED_RED, LOW); delay(100);
+        digitalWrite(LED_RED, HIGH); delay(400);
+    }
 }
 
 // ============================================================================
@@ -234,17 +322,51 @@ void setup() {
     analogReference(AR_DEFAULT); analogReadResolution(12);
 #if DEBUG_SERIAL
     Serial.begin(115200);
+    Serial.println("BOOT: TenorStick starting to BOOT: VERSION TEST abc");
+    delay(500);
+    Serial.println("BOOT: TenorStick starting to BOOT: VERSION TEST 123");
+    Serial.println("MARKER A");
+    Serial.flush();
+    delay(1000);
+    Serial.println("MARKER B");
+    Serial.flush();
+#endif
+
+#if DEBUG_SERIAL
+    Serial.println("POWER: before IMU power");
+    Serial.flush();
 #endif
 
 #ifdef PIN_LSM6DS3TR_C_POWER
-    pinMode(PIN_LSM6DS3TR_C_POWER, OUTPUT); digitalWrite(PIN_LSM6DS3TR_C_POWER, HIGH); delay(50);
+    pinMode(PIN_LSM6DS3TR_C_POWER, OUTPUT);
+    digitalWrite(PIN_LSM6DS3TR_C_POWER, HIGH);
+    delay(50);
+#endif
+
+#if DEBUG_SERIAL
+    Serial.println("POWER: after IMU power");
+    Serial.flush();
+    Serial.println("IMU: starting probe");
+    Serial.flush();
+#endif
+#if DEBUG_SERIAL
+    Serial.println("IMU: starting probe");
 #endif
     bool ok = false;
 #if defined(WIRE_INTERFACES_COUNT) && WIRE_INTERFACES_COUNT > 1
     ok = probe(&Wire1);
 #endif
     if (!ok) ok = probe(&Wire);
+
+#if DEBUG_SERIAL
+    Serial.print("IMU probe: ");
+    Serial.println(ok ? "PASS" : "FAIL");
+#endif
     if (!ok) fail();
+#if DEBUG_SERIAL
+    Serial.println("IMU: probe passed; configuring sensor");
+    Serial.flush();
+#endif   
     writeReg(CTRL3_C, 0x01); delay(20);      // software reset (clears the sleep set-up)
     if (!writeReg(CTRL3_C, 0x44) ||          // BDU, IF_INC
         !writeReg(CTRL1_XL, 0x84) ||         // 1.66 kHz, +-16 g
@@ -299,7 +421,16 @@ void setup() {
 // ============================================================================
 void loop() {
     uint32_t nowMs = millis();
-
+#if DEBUG_SERIAL
+    static uint32_t lastBleDiagMs = 0;
+    if (nowMs - lastBleDiagMs >= 1000) {
+        lastBleDiagMs = nowMs;
+        Serial.print("BLE connected: ");
+        Serial.print(Bluefruit.connected() ? "YES" : "NO");
+        Serial.print(" | Advertising: ");
+        Serial.println(Bluefruit.Advertising.isRunning() ? "YES" : "NO");
+    }
+#endif
     uint8_t st;
     if (readRegs(STATUS_REG, &st, 1) && (st & 0x03) == 0x03) {
         uint8_t r[12];
