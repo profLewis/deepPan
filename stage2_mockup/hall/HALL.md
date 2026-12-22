@@ -160,6 +160,7 @@ The owner's notes (16 Dec) also propose Nordic ESB from the sticks to a radio XI
 | Step | What | Output |
 | --- | --- | --- |
 | H1 | **Bench test.** Print `hall_test` and fit one DRV5055A1 (and an SS49E if you have one) into a skin sample. Wire it to a Pico ADC with the RC filter. Fit a tip magnet to one stick. Run `python h1_bench.py` (with `p2_hall` flashed: it uses the direct mode): noise, B against distance compared with the model, then free strikes. Note the A1 saturates at 21 mT, which the 5 × 10 N52 reaches inside about 11 mm: a direct hit saturates (detection and sign still work). | `results/H1_bench/` |
+| H1b | **One stick, two pads:** 8 sensors, 1 mux, 1 Pico, no piezos, on card. See [stick1/README.md](stick1/README.md). | `results/stick1/` |
 | H2 | Stick tips: drill each tip on its axis for the magnet (5.2 × 10.5 mm; measure the rubber tip first), epoxy it in, **right stick N out, left stick S out** (mark them with a sensor or compass). Mark each stick. | |
 | H3 | ~~Lid board: ribbon, 3V3H and GND buses~~ Done 17 Dec: `hall_lid_wiring.png`, `make_tiles.V3H_WELL`, wire channels in the tiles. | |
 | H4 | Build and wire one outer pad (O3) and one central pad (C3), plus 2 Hall sleds, 1 piezo sled and the hub sled. Tap test: Hall readings, crosstalk O3 ↔ C3. | `results/` |
