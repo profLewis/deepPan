@@ -90,6 +90,10 @@ False hits: 5 of 60 when placing the stick slowly, 0 of 60 when sweeping over at
 
 `rig.py` (geometry, from the pan's own data), `make_drawings.py` (template and wiring), `sim_hits.py`, `stick1_log.py`, `stick1_ble.py`, `../../firmware/p2_stick1/` (sketch and `hit.h`).
 
+## Without the computer
+
+The stand-alone player (spare XIAO + Pico H sound box) is in [BOX.md](BOX.md).
+
 ## First hardware results (22 Dec 2026, no-mux build)
 
 `python stick1_ble.py --chords` plays C, F and G on sensors 1, 2 and 3. The stick's IMU triggers the hit; the sensor with the biggest field change in the last 40 ms picks the note. Below 0.7 mT the hit is silent.

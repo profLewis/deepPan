@@ -164,6 +164,34 @@ static void stickHit(int vel) {
   Serial.printf("F,%lu,%s,%d,%d,%c,%s,%.2f\n", (unsigned long)micros(), seen ? PAD[p] : "?", seen ? NOTE[p] : 0, vel, hand, SENSOR[best], b);
 }
 
+// Without the Mac: xiao_hub's hits come in on GP1 (pin 2) as P,<any>,<velocity>; this board's own sensors
+// choose the pad, and P,<pad 1-3>,<velocity> goes out on GP0 (pin 1) to the sound box (p2_audio).
+static const float PLAY_MT = 0.7f;              // as stick1_ble.py
+
+static void relayHit(int vel) {
+  int best = 0;
+  float b = 0;
+  for (int k = 0; k < BINS; k++)
+    for (int i = 0; i < N; i++) if (fabsf(peakBin[k][i]) > fabsf(b)) { b = peakBin[k][i]; best = i; }
+  int pad = fabsf(b) >= PLAY_MT ? PAD_OF[best] + 1 : 0;
+  if (pad) Serial1.printf("P,%d,%d\n", pad, vel);
+  Serial.printf("R,%d,%d,%s,%.2f\n", pad, vel, SENSOR[best], b);
+}
+
+static void pollHub() {
+  static char line[24];
+  static int n = 0;
+  while (Serial1.available()) {
+    char c = Serial1.read();
+    if (c == '\n' || c == '\r') {
+      line[n] = 0;
+      int pad, vel;
+      if (n && sscanf(line, "P,%d,%d", &pad, &vel) == 2) relayHit(constrain(vel, 1, 127));
+      n = 0;
+    } else if (n < 23) line[n++] = c;
+  }
+}
+
 static void command(const char *s) {
   float a = atof(s + 1);
   if (s[0] == 'k') { stickHit(constrain((int)a, 1, 127)); return; }
@@ -192,6 +220,10 @@ static void pollSerial() {
 
 void setup() {
   Serial.begin(115200);
+  Serial1.setTX(0);
+  Serial1.setRX(1);
+  Serial1.begin(115200);
+  gpio_pull_up(1);
   pinMode(LED_BUILTIN, OUTPUT);
 #if USE_MUX
   for (int i = 0; i < 4; i++) pinMode(S_PINS[i], OUTPUT);
@@ -250,4 +282,5 @@ void loop() {
     if (Serial.availableForWrite() >= n) Serial.write(o, n);            // drop a line, never stall the scan
   }
   pollSerial();
+  pollHub();
 }

@@ -26,7 +26,9 @@ class Rig:
         import serial
         if not port:
             from serial.tools import list_ports
-            port = next((p.device for p in list_ports.comports() if p.vid == 0x2E8A), None)
+            pico = [p for p in list_ports.comports() if p.vid == 0x2E8A]
+            pico.sort(key=lambda p: p.pid != 0x000F)      # the Pico 2 first: a Pico H may be the sound box
+            port = pico[0].device if pico else None
             if not port:
                 sys.exit("No Pico found: plug it in, or give --port")
         self.s = serial.Serial(port, 115200, timeout=0.05)
