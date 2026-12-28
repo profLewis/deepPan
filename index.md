@@ -19,7 +19,7 @@ layout: default
 deepPan is being built in three stages. Each one gets its own page here, with simulations and results added as they come in.
 
 - **[Stage 1: active sticks](stage1_sticks/)** -- IMU drumsticks that detect hits, velocity, which note was struck and where on the pad. [Plan (PDF)](stage1_sticks/docs/plan.pdf) · [Results](stage1_sticks/results/)
-- **[Stage 2: sensed mock-up](stage2_mockup/)** -- piezo hit sensors under a cardboard mock-up, fused with the sticks. [Results](stage2_mockup/results/)
+- **[Stage 2: sensed mock-up](stage2_mockup/)** -- piezo hit sensors plus 120 Hall sensors that track a magnet in the stick tip, fused with the sticks. [New sensor design: circuit, latency and layout](hall-sensors.html) · [Results](stage2_mockup/results/)
 - **[Stage 3: 3D-printed pan](stage3_printed_pan/)** -- the printable tenor pan below, with a sensor mount in every note pad.
 
 ![Roadmap](stage1_sticks/docs/figs/01_roadmap.png)
