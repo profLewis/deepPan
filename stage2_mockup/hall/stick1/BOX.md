@@ -10,10 +10,14 @@
 
 The sensors can't go on the Pico H: the Pico-Audio uses all three of its analogue pins (GP26-28).
 
-**State, 22 Dec 2026 (on hardware):**
+**State, 29 Dec 2026 (on hardware):**
 
-- Works: stick to XIAO over Bluetooth with no computer, XIAO to sound box over the D6 wire, chords on the speakers.
-- **Not working yet: choosing the chord by sensor.** The spare XIAO's header pins are not soldered, so the sensor, 3V3 and D6 contacts come and go. Every hit that played came out as sensor 1. **Next: solder all 14 pins**, then send `c` to the XIAO over USB (VCC wire off): each sensor should read about 1.65 V.
+- 22 Dec: stick to XIAO over Bluetooth, XIAO to sound box over the D6 wire, and chords on the speakers all worked with no computer.
+- 29 Dec: the XIAO's pins are soldered, and **one soldered-up sensor works** (on D1: 1.6 V at rest, 2.9 V with the magnet close). The XIAO picks it on stick hits near it and ignores hits far away. Not yet heard through the sound box since.
+- **Next:** make the other two sensors the same way (`solder_sensor.png`: join everything with the same letter), data to D0 and D2.
+- The XIAO tests each sensor pin at power-up and ignores empty ones, so restart it after adding a sensor. Send `c` over USB (VCC wire off) to check them.
+- Easy mistake: a wire one row too low (D1 for D0, D10 for 3V3). See `xiao_pinout.png`. D10 also gives 3.3 V, but only enough for one sensor.
+- The XIAO dropped off USB several times on 29 Dec; cause not found. A double-tap on RST brings up its loader.
 - Only one speaker was heard; cause not found (`b` plays left, right, left, right).
 - The Pico-Audio is the original version (20-pin DAC, so PCM5101A). Rev2.1 support has not been heard on a real board.
 - The Mac holds the stick if it is paired: forget TenorStick-L in the Mac's Bluetooth settings.
@@ -47,7 +51,7 @@ With no sensors at all: `python stick1_box.py` (the XIAO off) plays C F G G, one
 | 5V | VCC on that connector, with the red jumper on the **5V** side |
 
 - Read the connector's printed labels: the wire colours of ready-made leads vary.
-- The XIAO's light: steady red = looking for the stick, green flash = a sensor saw the magnet, blue flash = none did (silent). The stick's own light also flashes blue.
+- The XIAO's light: slow red blink = looking for the stick. A hit flashes red, green or blue for sensor 1, 2 or 3, and white if no sensor saw the magnet (silent). The stick's own light flashes blue on every hit.
 - When the XIAO is on USB (to flash or watch it), unplug its 5V wire, so two supplies aren't joined.
 - The stick talks to one listener at a time. Stop `stick1_ble.py`, and turn the Mac's Bluetooth off if the XIAO's red light stays on.
 

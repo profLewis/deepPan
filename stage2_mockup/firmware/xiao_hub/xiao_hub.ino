@@ -4,13 +4,14 @@
 //
 //   D0, D1, D2  sensors 1, 2, 3, each through its 1 k, with 104 (100 nF) from the pin to GND
 //   3V3, GND    sensors' + and - rails (NEVER 5 V to the sensors)
+//   D10         also gives 3.3 V, enough for ONE sensor's + (6 mA): bypasses a bad 3V3 joint
 //   D6 (TX)     to GP0 on the expansion board's GP0/GP1 connector; its GND to GND, its VCC (jumper on 5V) to 5V
 //
 // Stick link: tenor_stick_midi's HitDetail characteristic (open, no pairing). One computer or board at
-// a time can hold the stick, so the Mac must let go of it first. LED: red = looking, off = connected,
-// green flash = pad played, blue flash = a hit with no pad seen.
+// a time can hold the stick, so the Mac must let go of it first. LED: slow red blink = looking for it.
+// Each hit flashes the pad's colour: 1 red, 2 green, 3 blue; white = no sensor saw the magnet (silent).
 // USB serial (115200): every hit; send s for a live reading of the sensors, c to check the wiring
-// and the stick, t to play the three pads (tests the wire to the sound box).
+// and the stick (it also looks again for sensors: only those found at power-up or by c can play), t to play the three pads (tests the wire to the sound box).
 
 #include <Arduino.h>
 #include <initializer_list>
@@ -59,15 +60,31 @@ static void onConnect(uint16_t h) {
     return;
   }
   Serial.println("# stick connected");
-  digitalWrite(LED_RED, HIGH);
 }
 
 static void onDisconnect(uint16_t, uint8_t reason) {
   Serial.printf("# stick disconnected (0x%02X), looking for it\n", reason);
-  digitalWrite(LED_RED, LOW);
 }
 
 static float readMv(int i) { return analogRead(PIN[i]) * MV_PER_COUNT; }
+
+// How far the weak pull-up and pull-down (13 k) move a pin, in mV. A powered sensor holds it through its 1 k
+// (about 250, wherever the magnet is); an empty pin or an unpowered sensor swings over 1500.
+static float swing(uint8_t pin) {
+  float v[2];
+  for (int up = 0; up < 2; up++) {
+    pinMode(pin, up ? INPUT_PULLUP : INPUT_PULLDOWN);
+    delay(20);
+    analogRead(pin);
+    v[up] = analogRead(pin) * MV_PER_COUNT;
+  }
+  pinMode(pin, INPUT);
+  delay(5);
+  return v[1] - v[0];
+}
+
+static bool live[N];                                           // tested at power-up: only these can play
+static void findSensors() { for (int i = 0; i < N; i++) live[i] = swing(PIN[i]) < 800; }
 
 // What is on each sensor pin? Time how long the weak pull-up (13 k) takes to lift it: a bare pin rises at once,
 // one with only its 104 in about 1 ms, one with a powered sensor or a dead sensor never reaches 3.3 V.
@@ -86,11 +103,13 @@ static void check() {
     float up = analogRead(P[i]) * MV_PER_COUNT / 1000;
     pinMode(P[i], INPUT);
     delay(5);
-    const char *say = v[i] > 1.0f && v[i] < 2.3f ? "sensor ok" : v[i] >= 2.3f ? "too high: wired to 3V3?" : t >= 30000 ? "held low: sensor without power, or a short to GND"
+    const char *say = swing(P[i]) < 800 ? (v[i] > 1.0f && v[i] < 2.3f ? "sensor ok" : v[i] >= 2.3f ? "high: magnet near, or wired to 3V3?" : "low: magnet near, or wired to GND?") : t >= 30000 ? "held low: sensor without power, or a short to GND"
                       : t < 300 ? "nothing connected to this pin" : "only a capacitor connected: no sensor signal";
     Serial.printf("D%d %.2f V, with pull-up %.2f V after %lu us: %s\n", i, v[i], up, (unsigned long)t, say);
     delay(100);
   }
+  findSensors();
+  Serial.printf("playing sensors:%s%s%s\n", live[0] ? " 1" : "", live[1] ? " 2" : "", live[2] ? " 3" : "");
   Serial.println(Bluefruit.Central.connected() ? "stick: connected" : "stick: not found yet");
 }
 
@@ -98,9 +117,12 @@ void setup() {
   Serial.begin(115200);
   Serial1.begin(115200);                                       // TX = D6
   for (int p : {LED_RED, LED_GREEN, LED_BLUE}) { pinMode(p, OUTPUT); digitalWrite(p, HIGH); }
-  digitalWrite(LED_RED, LOW);
+  pinMode(D10, OUTPUT_H0H1);                                   // high drive: up to about 10 mA
+  digitalWrite(D10, HIGH);
   analogReference(AR_INTERNAL_3_0);
   analogReadResolution(12);
+  delay(50);
+  findSensors();
   for (int i = 0; i < N; i++) { readMv(i); slow[i] = readMv(i); }
 
   Bluefruit.configCentralBandwidth(BANDWIDTH_MAX);
@@ -120,15 +142,21 @@ void setup() {
   Bluefruit.Scanner.start(0);
 }
 
+static void light(int rgb) {                                   // bit 0 red, 1 green, 2 blue; the LEDs are active low
+  digitalWrite(LED_RED, !(rgb & 1));
+  digitalWrite(LED_GREEN, !(rgb & 2));
+  digitalWrite(LED_BLUE, !(rgb & 4));
+}
+
 static void playHit(int vel) {
   int best = 0;
   float b = 0;
-  for (auto &bin : peakBin) for (int i = 0; i < N; i++) if (fabsf(bin[i]) > fabsf(b)) { b = bin[i]; best = i; }
+  for (auto &bin : peakBin) for (int i = 0; i < N; i++) if (live[i] && fabsf(bin[i]) > fabsf(b)) { b = bin[i]; best = i; }
   bool seen = fabsf(b) >= MIN_MT;
   Serial1.printf("P,%d,%d\n", seen ? best + 1 : 0, vel);        // pad 0 = no sensor saw it: p2_audio ignores it,
                                                                // p2_stick1 uses its own sensors
   Serial.printf("hit velocity %d  strongest sensor %d (%+.1f mT)%s\n", vel, best + 1, b, seen ? "" : "  too weak: silent");
-  digitalWrite(seen ? LED_GREEN : LED_BLUE, LOW);
+  light(seen ? 1 << best : 7);
 }
 
 void loop() {
@@ -147,7 +175,11 @@ void loop() {
     }
   }
   if (hitCount != done) { done = hitCount; ledT = millis(); playHit(hitVel); }
-  if (ledT && millis() - ledT > 40) { ledT = 0; digitalWrite(LED_GREEN, HIGH); digitalWrite(LED_BLUE, HIGH); }
+  if (ledT) {
+    if (millis() - ledT > 150) { ledT = 0; light(0); }
+  } else {
+    light(!Bluefruit.Central.connected() && millis() % 1000 < 300);
+  }
   while (Serial.available()) {
     char c = Serial.read();
     if (c == 's') show = !show;
