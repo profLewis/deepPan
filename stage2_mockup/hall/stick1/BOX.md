@@ -13,11 +13,12 @@ The sensors can't go on the Pico H: the Pico-Audio uses all three of its analogu
 **State, 29 Dec 2026 (on hardware):**
 
 - 22 Dec: stick to XIAO over Bluetooth, XIAO to sound box over the D6 wire, and chords on the speakers all worked with no computer.
-- 29 Dec: the XIAO's pins are soldered, and **one soldered-up sensor works** (on D1: 1.6 V at rest, 2.9 V with the magnet close). The XIAO picks it on stick hits near it and ignores hits far away. Not yet heard through the sound box since.
-- **Next:** make the other two sensors the same way (`solder_sensor.png`: join everything with the same letter), data to D0 and D2.
+- 29 Dec: the XIAO's pins are soldered, and **two soldered-up sensors work** (D0 and D1, about 1.6 V at rest). Played through the Mac with `python hub_play.py` (sensor 1 = C4, 2 = G4): 83 of 87 stick hits sounded. Not yet heard through the sound box with these sensors.
+- Both sensors' voltages sometimes dip or drop out together: suspect the shared + wire (must be in 3V3, firmly).
+- **Next:** sensor 3 the same way (`solder_sensor.png`: join everything with the same letter), data to D2, 1 k resistor. Sensor 2 seems to have 10 k, which still works.
 - The XIAO tests each sensor pin at power-up and ignores empty ones, so restart it after adding a sensor. Send `c` over USB (VCC wire off) to check them.
 - Easy mistake: a wire one row too low (D1 for D0, D10 for 3V3). See `xiao_pinout.png`. D10 also gives 3.3 V, but only enough for one sensor.
-- The XIAO dropped off USB several times on 29 Dec; cause not found. A double-tap on RST brings up its loader.
+- The XIAO froze at start-up on 29 Dec when Bluetooth started before USB had settled; it now waits (6 of 6 restarts fine). It also dropped off USB several times, which may be the same fault or a loose contact. A double-tap on RST brings up its loader.
 - Only one speaker was heard; cause not found (`b` plays left, right, left, right).
 - The Pico-Audio is the original version (20-pin DAC, so PCM5101A). Rev2.1 support has not been heard on a real board.
 - The Mac holds the stick if it is paired: forget TenorStick-L in the Mac's Bluetooth settings.

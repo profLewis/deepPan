@@ -11,7 +11,8 @@
 // a time can hold the stick, so the Mac must let go of it first. LED: slow red blink = looking for it.
 // Each hit flashes the pad's colour: 1 red, 2 green, 3 blue; white = no sensor saw the magnet (silent).
 // USB serial (115200): every hit; send s for a live reading of the sensors, c to check the wiring
-// and the stick (it also looks again for sensors: only those found at power-up or by c can play), t to play the three pads (tests the wire to the sound box).
+// and the stick (it also looks again for sensors: only those found at power-up or by c can play), t to play the three pads (tests the wire to the sound box),
+// r to restart.
 
 #include <Arduino.h>
 #include <initializer_list>
@@ -68,9 +69,10 @@ static void onDisconnect(uint16_t, uint8_t reason) {
 
 static float readMv(int i) { return analogRead(PIN[i]) * MV_PER_COUNT; }
 
-// How far the weak pull-up and pull-down (13 k) move a pin, in mV. A powered sensor holds it through its 1 k
-// (about 250, wherever the magnet is); an empty pin or an unpowered sensor swings over 1500.
-static float swing(uint8_t pin) {
+// Is a powered sensor on this pin? Try to move it with the weak pull-up and pull-down (13 k). Through 1 k a sensor
+// holds it to about 250 mV of swing, wherever the magnet is. Through 10 k (also fine for hits) it moves more but still
+// doesn't reach either end. An empty pin or an unpowered sensor drops to 0.
+static bool sensorOn(uint8_t pin) {
   float v[2];
   for (int up = 0; up < 2; up++) {
     pinMode(pin, up ? INPUT_PULLUP : INPUT_PULLDOWN);
@@ -80,11 +82,11 @@ static float swing(uint8_t pin) {
   }
   pinMode(pin, INPUT);
   delay(5);
-  return v[1] - v[0];
+  return v[1] - v[0] < 800 || (v[0] > 500 && v[1] < 2800);
 }
 
 static bool live[N];                                           // tested at power-up: only these can play
-static void findSensors() { for (int i = 0; i < N; i++) live[i] = swing(PIN[i]) < 800; }
+static void findSensors() { for (int i = 0; i < N; i++) live[i] = sensorOn(PIN[i]); }
 
 // What is on each sensor pin? Time how long the weak pull-up (13 k) takes to lift it: a bare pin rises at once,
 // one with only its 104 in about 1 ms, one with a powered sensor or a dead sensor never reaches 3.3 V.
@@ -103,7 +105,7 @@ static void check() {
     float up = analogRead(P[i]) * MV_PER_COUNT / 1000;
     pinMode(P[i], INPUT);
     delay(5);
-    const char *say = swing(P[i]) < 800 ? (v[i] > 1.0f && v[i] < 2.3f ? "sensor ok" : v[i] >= 2.3f ? "high: magnet near, or wired to 3V3?" : "low: magnet near, or wired to GND?") : t >= 30000 ? "held low: sensor without power, or a short to GND"
+    const char *say = sensorOn(P[i]) ? (v[i] > 1.0f && v[i] < 2.3f ? "sensor ok" : v[i] >= 2.3f ? "high: magnet near, or wired to 3V3?" : "low: magnet near, or wired to GND?") : t >= 30000 ? "held low: sensor without power, or a short to GND"
                       : t < 300 ? "nothing connected to this pin" : "only a capacitor connected: no sensor signal";
     Serial.printf("D%d %.2f V, with pull-up %.2f V after %lu us: %s\n", i, v[i], up, (unsigned long)t, say);
     delay(100);
@@ -125,6 +127,9 @@ void setup() {
   findSensors();
   for (int i = 0; i < N; i++) { readMv(i); slow[i] = readMv(i); }
 
+  // Starting Bluetooth while the computer is still setting up USB froze the program (29 Dec 2026): let USB finish first.
+  for (uint32_t t = millis(); !TinyUSBDevice.mounted() && millis() - t < 2000;) delay(10);   // no computer: go on after 2 s
+  delay(300);
   Bluefruit.configCentralBandwidth(BANDWIDTH_MAX);
   Bluefruit.begin(0, 1);
   Bluefruit.setName("deepPan hub");
@@ -184,6 +189,7 @@ void loop() {
     char c = Serial.read();
     if (c == 's') show = !show;
     if (c == 'c') check();
+    if (c == 'r') NVIC_SystemReset();
     if (c == 't') for (int i = 1; i <= N; i++) { Serial1.printf("P,%d,80\n", i); Serial.printf("sent pad %d\n", i); delay(500); }
   }
   if (show && millis() - showT > 200) {
