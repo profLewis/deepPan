@@ -23,7 +23,7 @@ Start with the Pico 2 already in hand. If the bench test shows too much noise, o
 | Option | Scan of all sensors, ms | Extra cost | Verdict |
 | --- | --- | --- | --- |
 | **Pico 2, built-in ADC** | about 0.45 | none | **Start here** |
-| **Teensy 4.1, two built-in ADCs** | about 0.2 | about £27–30 | **Best upgrade.** Replaces the Pico and the AD7606; needs a firmware port |
+| **Teensy 4.1, two built-in ADCs** | about 0.2 | about £27–30 | **Best upgrade.** Replaces the scanning Pico 2 and the AD7606, not the sound board’s Pico H; needs a firmware port |
 | 8 × ADS7953, one per box | under 0.1 | about £11 each | Fastest, and replaces the muxes. Only sold as a tiny surface-mount chip, so it needs a custom board |
 | 15 × MCP3208 on one bus | about 3 | 15 chips | Too slow |
 | AD7606 | about 1.4 | already specified | Slowest sensible option behind muxes |
@@ -31,6 +31,12 @@ Start with the Pico 2 already in hand. If the bench test shows too much noise, o
 Scan times are calculated, not measured. At 3 m/s the stick tip moves about 1.4 mm during a Pico 2 scan, 0.6 mm during a Teensy scan and 4 mm during an AD7606 scan.
 
 **On a Teensy 4.1,** each of the 10 muxes gets its own analogue pin, so one pass takes 16 steps instead of 64. EN is tied to ground in every box. It draws roughly 70 mA more than a Pico, which takes typical battery life from about 7.9 to 6.5 hours without the AD7606.
+
+**The sound board’s Pico H stays as it is.** Scanning needs its own board, because the Pico-Audio uses GP26, GP27 and GP28, which are all three of the Pico H’s analogue pins. The spec’s pin table also puts the AD7606 on a Pico H, and its GP20 and GP21 clash with the sound board’s buttons. Three wires join the two boards:
+
+- Scanner serial out (GP4 on the Pico 2, or pin 8 on a Teensy) to GP0 on the sound board’s GP0/GP1 connector
+- Ground to ground
+- 5 V to VCC, only if both share one battery
 
 ## Combined design
 
@@ -61,7 +67,18 @@ The PDF spec sets the structure, the deepPan repo supplies the pad layout and pi
 
 Each pad’s sensors stay in one mux box, so all of a pad’s readings share one regulator.
 
-![Recommended wiring: solid lines are signals, dashed lines are 5 V](plan_120_wiring.png)
+![Wiring: up to four muxes share each analogue pin, one enable row at a time](plan_120_wiring.png)
+
+**How up to four muxes share one pin.** Their SIG outputs are joined, and each mux has an enable pin, EN. With EN low a mux is connected; with EN high it cuts itself off. The Pico holds one EN wire low and the other three high, steps S0–S3 through channels 0–15, then moves to the next EN wire.
+
+| Pin | Muxes | Channels available | Signals used |
+| --- | --- | --- | --- |
+| GP26 | 2 piezo | 32 | 29 piezos |
+| GP27 | 4 Hall | 64 | 60 Halls, 4 supply checks |
+| GP28 | 4 Hall | 64 | 60 Halls, 4 supply checks |
+| **Total** | **10** | **160** | **157** |
+
+The spec ties every EN to ground. Don’t do that here: all the muxes on a pin would be on at once and their signals would mix.
 
 | Box | ADC pin, enable | Pads | Sensors |
 | --- | --- | --- | --- |
@@ -88,6 +105,8 @@ This replaces the channel map on the [website page](https://proflewis.github.io/
 
 **Protection:**
 
+- Add 10 kΩ from each of the four EN wires to the Pico’s 3.3 V. That keeps every mux off until the Pico has started.
+- Power all eight boxes together. An unpowered box can drag down the wire it shares and spoil the other three.
 - Put 330 Ω in series with S0–S3 and EN at the hub. The Pico may be on USB while the boxes are off.
 - Feed the Pico’s VSYS and the XIAO’s 5 V pin through a 1N5817 each, so a USB cable can’t push back into the LiPo Rider.
 - On outer pads, ribbon pin 10 from the pad carries the sixth sensor. Cut it from the ground bus at both ends.
@@ -168,7 +187,7 @@ That leaves about 17 mm over the mux boxes for ribbons. The power box would sit 
 
 ## Build order
 
-1. **Settle the ADC question.** Wire two sensors through one mux to the Pico 2, with a magnet near only one of them. Noise should be near 0.05 mT, and the far sensor shouldn’t move.
+1. **Settle the ADC question.** Join the SIG pins of two muxes to GP27, with EN on GP14 and GP15 and one sensor on each. Hold a magnet near only one of them. Noise should be near 0.05 mT, and the far sensor shouldn’t move.
 2. **Build mux box 1** and test it with pads O1, O2 and C1.
 3. **Print and load the power box.** Check polarity and the 5 V output before connecting anything.
 4. **Measure the current** with one box running, then recalculate the runtime.
@@ -184,7 +203,7 @@ That leaves about 17 mm over the mux boxes for ribbons. The power box would sit 
 | AMS1117-3.3 modules | 8 |
 | 1 kΩ resistors | 120 |
 | 100 nF capacitors | 240, plus 1 per mux |
-| 10 kΩ resistors | 16 |
+| 10 kΩ resistors | 20 |
 | 330 Ω resistors | 8 |
 | 1N5817 diodes | 2 |
 | 5000 mAh cell, 2 A or more, protected | 1 |
@@ -195,6 +214,7 @@ That leaves about 17 mm over the mux boxes for ribbons. The power box would sit 
 
 - [ ] Nothing here has run on hardware with more than a few sensors.
 - [ ] Firmware for this box map isn’t written. The existing 120-sensor patch assumes two shared regulators.
+- [ ] The sound board’s program knows only 3 pads and listens at 115,200 baud. It needs all 29 notes, and the same speed as the Pico 2’s 1,000,000 baud.
 - [ ] All 120 sensors are used, so there are no spares. Consider ordering 5 more.
 - [ ] The heights and positions come from the 3D model. Check them against the printed bowl before drilling.
 

@@ -47,7 +47,7 @@ All stages share stage 3's pad geometry (`stage1_sticks/host/pan_geometry.py` lo
 
 ![Phase 2 wiring](stage1_sticks/docs/figs/12_phase2_wiring.png)
 
-**Stage 2, Hall sensors (planned, January 2027).** 120 DRV5055 Hall sensors under the pads track a magnet in the stick tip, alongside the 29 piezos. Eight [printed mux boxes](stage2_mockup/hardware/print/hall_boxes/) of 15 sensors and two piezo muxes feed one Pico 2, which should read everything in about 0.45 ms. A 5000 mAh cell should run it for about 7 hours. None of this is built yet. Full plan: wiring, ADC choice, battery and boxes in [PLAN_120.md](stage2_mockup/hall/PLAN_120.md).
+**Stage 2, Hall sensors (planned, January 2027).** 120 DRV5055 Hall sensors under the pads track a magnet in the stick tip, alongside the 29 piezos. Eight [printed mux boxes](stage2_mockup/hardware/print/hall_boxes/) of 15 sensors and two piezo muxes feed one Pico 2. Up to four muxes share each analogue pin, switched on one at a time, so it should read everything in about 0.45 ms. It sends each hit by wire to the sound board, which keeps its own Pico H. A 5000 mAh cell should run it for about 7 hours. None of this is built yet. Full plan: wiring, ADC choice, battery and boxes in [PLAN_120.md](stage2_mockup/hall/PLAN_120.md).
 
 ![Hall sensor wiring](stage2_mockup/hall/plan_120_wiring.png)
 
