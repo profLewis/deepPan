@@ -17,7 +17,7 @@ An electronic tenor steel pan, built in three prototype stages:
 | Stage | Folder | What | Status |
 | --- | --- | --- | --- |
 | 1 | [`stage1_sticks/`](stage1_sticks/) | Seeed XIAO nRF52840 Sense (6-axis IMU, microphone, BLE, LiPo charger) on the butt of each stick. Hits, velocity, which note and where on the pad; BLE MIDI out. | M1 (IMU stream) run on hardware: 829 Hz, near pass. FIFO fix next. |
-| 2 | [`stage2_mockup/`](stage2_mockup/) | Bare piezo discs under a 1:1 cardboard mock-up, peak-held and read through 3 multiplexers (one per ring) into a Pico 2. | Circuit, wiring and **printable parts ready** ([hardware/print](stage2_mockup/hardware/print/)). Mux boards in hand; other parts on order. |
+| 2 | [`stage2_mockup/`](stage2_mockup/) | Bare piezo discs under a 1:1 cardboard mock-up, peak-held and read through 3 multiplexers (one per ring) into a Pico 2. | Circuit, wiring and **printable parts ready** ([hardware/print](stage2_mockup/hardware/print/)). Mux boards in hand; other parts on order. **New plan:** [120 Hall sensors](stage2_mockup/hall/PLAN_120.md), design stage. |
 | 3 | [`stage3_printed_pan/`](stage3_printed_pan/) | The printable tenor pan from a 3D scan: 29 note pads with sensor mounts, 7 body pieces, bottom plate, Bambu P1S build plates. | Build pipeline complete. |
 | — | [`sound/`](sound/) | Synthesis, sampling and analysis tools shared by all stages; feeds the web player. | Working |
 
@@ -46,6 +46,10 @@ All stages share stage 3's pad geometry (`stage1_sticks/host/pan_geometry.py` lo
 **Stage 2: the mock-up.** Each pad has a piezo → 1 kΩ → 1N4728 3.3 V zener clamp → 1N4148 → 10 nF ∥ 1 MΩ peak-hold, so hits of tens of volts can't hurt the mux, and the scan can't miss a hit. Three CD74HC4067 muxes, one per ring, feed the Pico 2's three ADC inputs.
 
 ![Phase 2 wiring](stage1_sticks/docs/figs/12_phase2_wiring.png)
+
+**Stage 2, Hall sensors (planned, January 2027).** 120 DRV5055 Hall sensors under the pads track a magnet in the stick tip, alongside the 29 piezos. Eight [printed mux boxes](stage2_mockup/hardware/print/hall_boxes/) of 15 sensors and two piezo muxes feed one Pico 2, which should read everything in about 0.45 ms. A 5000 mAh cell should run it for about 7 hours. None of this is built yet. Full plan: wiring, ADC choice, battery and boxes in [PLAN_120.md](stage2_mockup/hall/PLAN_120.md).
+
+![Hall sensor wiring](stage2_mockup/hall/plan_120_wiring.png)
 
 **Every sensor is a clue.** IMU, piezos (with crosstalk), timing and the microphone are combined as likelihoods. When a hit is confident, the struck pad's known 3D surface constrains the stick tip, which recalibrates the yaw offset, pivot, length and mounting. Low-confidence hits update nothing. It's a data-assimilation loop.
 
